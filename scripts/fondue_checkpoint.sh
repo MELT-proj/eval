@@ -250,6 +250,14 @@ for round in $(seq 1 "$ROUNDS"); do
   echo "some slices are still missing; going round again"
 done
 
+if needs_work; then
+  echo "slices are still missing after ${ROUNDS} round(s); not scoring" >&2
+  echo
+  echo "== final status"
+  launch status "$CONFIG" --models "$MODEL" --site "$SITE"
+  exit 1
+fi
+
 if [[ "$DO_SCORE" == 1 ]]; then
   echo
   echo "== scoring ST with MetricX"

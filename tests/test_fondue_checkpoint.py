@@ -302,6 +302,16 @@ def test_ssh_calls_go_through_the_control_socket(sched):
     assert all(call.startswith("-S /tmp/cm.sock") for call in calls), calls
 
 
+def test_incomplete_battery_fails_instead_of_scoring(sched):
+    """Slices missing after all rounds: exit nonzero, report status, never score."""
+    missing = "missing  fondue-step-33000 x a/b"
+    result, calls = scheduling_run(sched, [missing, missing], rounds="1")
+    assert result.returncode != 0
+    assert not any("evaluate.py score" in call for call in calls), calls
+    assert any("evaluate.py status" in call for call in calls)  # status still reported
+    assert "not scoring" in result.stderr
+
+
 def test_a_failing_status_call_is_not_read_as_done(sched):
     status = sched / "status.txt"
     status.write_text("\n\n")
