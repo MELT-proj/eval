@@ -23,6 +23,10 @@
 #   MELT_MIRROR            melt-eval checkout there      (default: /mnt/scratch-artemis/giuseppe/melt-eval-speechval)
 #   MELT_FONDUE_CONFIG     campaign config to edit       (default: $EVAL_ROOT/speechval-fondue/config.yaml)
 #   MELT_FONDUE_CKPT_ROOT  directory holding checkpoint-<N>
+#   MELT_MODEL_PREFIX      model name becomes <prefix>-step-<N>
+#                          (default: fondue). Two runs whose step numbers mean
+#                          different models (Fondue anneal families) must set
+#                          different prefixes so no log dir ever pools them.
 #   MELT_TIME              per-pack wall time            (default: 03:00:00)
 #   MELT_PY                interpreter with inspect_ai   (default: the melteval venv)
 set -euo pipefail
@@ -71,7 +75,8 @@ done
 [[ "$STEP" =~ ^[0-9]+$ ]] || { echo "the checkpoint step must be a number, got '$STEP'" >&2; exit 2; }
 
 CKPT="${CKPT_ROOT}/checkpoint-${STEP}"
-MODEL="fondue-step-${STEP}"
+PREFIX="${MELT_MODEL_PREFIX:-fondue}"
+MODEL="${PREFIX}-step-${STEP}"
 [[ -d "$CKPT" ]] || { echo "no such checkpoint: $CKPT" >&2; exit 1; }
 [[ -f "$CONFIG" ]] || { echo "no such campaign config: $CONFIG" >&2; exit 1; }
 

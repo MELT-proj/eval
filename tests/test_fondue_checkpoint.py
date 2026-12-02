@@ -76,14 +76,15 @@ def campaign(tmp_path):
     return {"config": config, "root": root, "before": config.read_text()}
 
 
-def run_script(campaign, *args, check=True):
-    env = {
+def run_script(campaign, *args, check=True, env=None):
+    full_env = {
         "PATH": "/usr/bin:/bin",
         "MELT_FONDUE_CONFIG": str(campaign["config"]),
         "MELT_FONDUE_CKPT_ROOT": str(campaign["root"]),
     }
+    full_env.update(env or {})
     return subprocess.run(
-        ["bash", str(SCRIPT), *args], capture_output=True, text=True, env=env, check=check
+        ["bash", str(SCRIPT), *args], capture_output=True, text=True, env=full_env, check=check
     )
 
 
@@ -208,6 +209,20 @@ def test_config_only_repairs_a_broken_entry(tmp_path):
     assert doc["models"][-1]["args"] == ["-M", "batch_size=8"]
 
 
+def test_model_prefix_renames_the_entry(campaign):
+    """MELT_MODEL_PREFIX is the family name: two anneal families never collide."""
+    run_script(campaign, "33000", "--config-only", env={"MELT_MODEL_PREFIX": "anneal-synth"})
+    text = campaign["config"].read_text()
+    assert "- name: anneal-synth-step-33000" in text
+    assert "- name: fondue-step-33000" not in text
+    assert "checkpoint-33000" in text
+
+
+def test_model_prefix_defaults_to_fondue(campaign):
+    run_script(campaign, "33000", "--config-only")
+    assert "- name: fondue-step-33000" in campaign["config"].read_text()
+
+
 #: A stand-in for ssh: records the remote command and answers `evaluate.py
 #: status` from a script of canned outputs, one line per call.
 STUB_SSH = """\
@@ -225,7 +240,7 @@ exit 0
 """
 
 
-def scheduling_run(tmp_path, status_lines, rounds="3"):
+def scheduling_run(tmp_path, status_lines, rounds="3", env=None):
     """Run the script end to end against the ssh stub; return (result, invocations)."""
     stub = tmp_path / "bin"
     stub.mkdir()
@@ -233,7 +248,7 @@ def scheduling_run(tmp_path, status_lines, rounds="3"):
     (stub / "ssh").chmod(0o755)
     status = tmp_path / "status.txt"
     status.write_text("\n".join(status_lines) + "\n")
-    env = {
+    full_env = {
         "PATH": f"{stub}:/usr/bin:/bin",
         "MELT_FONDUE_CONFIG": str(tmp_path / "config.yaml"),
         "MELT_FONDUE_CKPT_ROOT": str(tmp_path / "fondue-keep"),
@@ -242,8 +257,9 @@ def scheduling_run(tmp_path, status_lines, rounds="3"):
         "STATUS_SCRIPT": str(status),
         "MELT_ROUNDS": rounds,
     }
+    full_env.update(env or {})
     result = subprocess.run(
-        ["bash", str(SCRIPT), "33000"], capture_output=True, text=True, env=env, check=False
+        ["bash", str(SCRIPT), "33000"], capture_output=True, text=True, env=full_env, check=False
     )
     log = (tmp_path / "ssh.log").read_text() if (tmp_path / "ssh.log").exists() else ""
     return result, log.splitlines()
@@ -262,6 +278,13 @@ def test_every_launcher_call_carries_the_site(sched):
     assert result.returncode == 0, result.stderr
     assert calls, "the script never reached the launcher"
     assert all("--site artemis" in call for call in calls), calls
+
+
+def test_model_prefix_reaches_the_launcher_filters(sched):
+    result, calls = scheduling_run(sched, [""], env={"MELT_MODEL_PREFIX": "anneal-synth"})
+    assert result.returncode == 0, result.stderr
+    assert calls, "the script never reached the launcher"
+    assert all("--models anneal-synth-step-33000" in call for call in calls), calls
 
 
 def test_a_round_with_missing_slices_is_retried(sched):
