@@ -294,6 +294,14 @@ def test_a_round_with_missing_slices_is_retried(sched):
     assert len(packs) == 2, calls
 
 
+def test_ssh_calls_go_through_the_control_socket(sched):
+    """With MELT_SSH_SOCKET set, every ssh call reuses the ControlMaster socket."""
+    result, calls = scheduling_run(sched, [""], env={"MELT_SSH_SOCKET": "/tmp/cm.sock"})
+    assert result.returncode == 0, result.stderr
+    assert calls, "the script never reached the launcher"
+    assert all(call.startswith("-S /tmp/cm.sock") for call in calls), calls
+
+
 def test_a_failing_status_call_is_not_read_as_done(sched):
     status = sched / "status.txt"
     status.write_text("\n\n")

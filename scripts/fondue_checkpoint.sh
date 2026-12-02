@@ -29,6 +29,10 @@
 #                          different prefixes so no log dir ever pools them.
 #   MELT_TIME              per-pack wall time            (default: 03:00:00)
 #   MELT_PY                interpreter with inspect_ai   (default: the melteval venv)
+#   MELT_SSH_SOCKET        ControlMaster socket for ssh  (default: none, a
+#                          direct connection). Set when the key needs a
+#                          passphrase: open `ssh -M -S <path> -fN artemis`
+#                          once and the scheduler never prompts.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -39,6 +43,12 @@ CONFIG="${MELT_FONDUE_CONFIG:-/mnt/scratch-artemis/giuseppe/melt-data/eval-runs/
 PACK_TIME="${MELT_TIME:-03:00:00}"
 PY="${MELT_PY:-/mnt/scratch-artemis/giuseppe/venvs/melteval/bin/python}"
 ROUNDS="${MELT_ROUNDS:-3}"
+
+# Reuse a ControlMaster socket the user opened once (the key needs a
+# passphrase, so scripts must never prompt): `ssh -M -S <path> -fN <site>`.
+# Quotes inside a ${:+} expansion are literal, so an array is the safe form.
+SSH_OPTS=()
+[[ -n "${MELT_SSH_SOCKET:-}" ]] && SSH_OPTS+=(-S "$MELT_SSH_SOCKET")
 
 # Each pack has to finish inside gpu-short's 4 h. Split by cost, not by name:
 # ASR ~1 h, FLEURS ST ~2 h, the remaining ST ~2 h on a6000.
@@ -209,7 +219,7 @@ launch() {
   else
     local args
     printf -v args '%q ' "$@"
-    ssh "$SITE" "cd $(printf '%q' "$MIRROR") && MELT_TIME=$(printf '%q' "$PACK_TIME") $(printf '%q' "$PY") scripts/evaluate.py $args"
+    ssh "${SSH_OPTS[@]}" "$SITE" "cd $(printf '%q' "$MIRROR") && MELT_TIME=$(printf '%q' "$PACK_TIME") $(printf '%q' "$PY") scripts/evaluate.py $args"
   fi
 }
 
