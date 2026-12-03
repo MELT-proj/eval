@@ -38,8 +38,10 @@ SOCKET="${MELT_SSH_SOCKET:-$HOME/.ssh/cm/artemis.sock}"
 LOG_ROOT="${MELT_ANNEAL_LOGS:-/mnt/scratch-nyx/giuseppe/fondue-anneal-eval}"
 EVAL_ROOT="${EVAL_ROOT:-/mnt/scratch-artemis/giuseppe/melt-data/eval-runs}"
 
-SYNTH_ROOT="/mnt/scratch-nyx/giuseppe/fondue-anneal-keep"
-NOSYNTH_ROOT="/mnt/scratch-nyx/giuseppe/anneal-nosynth-keep"
+SYNTH_ROOT="${MELT_ANNEAL_SYNTH_ROOT:-/mnt/scratch-nyx/giuseppe/fondue-anneal-keep}"
+NOSYNTH_ROOT="${MELT_ANNEAL_NOSYNTH_ROOT:-/mnt/scratch-nyx/giuseppe/anneal-nosynth-keep}"
+# The per-checkpoint scheduler. The override exists so tests can stub it.
+SCHEDULER="${MELT_ANNEAL_SCHEDULER:-$REPO/scripts/fondue_checkpoint.sh}"
 # Steps both families share: the equal-step pairs, scheduled first.
 SYNTH_PAIRS=(56000 57000 61000 63000 64000)
 SYNTH_TAILS=(62000 65000 66000 67000)
@@ -59,15 +61,20 @@ case "${1:-}" in
 esac
 
 config_for() {
-  echo "$EVAL_ROOT/speechval-fondue-anneal-$1/config.yaml"
+  # The campaign's INPUT config. Deliberately not config.yaml: evaluate.py
+  # rewrites <output_dir>/config.yaml as its own snapshot (non-atomically),
+  # so the file the scheduler edits must be a different one.
+  echo "$EVAL_ROOT/speechval-fondue-anneal-$1/campaign.yaml"
 }
 
 # One checkpoint, gated and scheduled. Runs in the caller's lane.
+# Extra arguments (e.g. --config-only) reach the scheduler untouched.
 schedule_one() {
   local family="$1" root="$2" step="$3"
+  shift 3
   MELT_FONDUE_CONFIG="$(config_for "$family")" MELT_FONDUE_CKPT_ROOT="$root" \
     MELT_MODEL_PREFIX="fondue-anneal-$family" MELT_SSH_SOCKET="$SOCKET" \
-    "$REPO/scripts/fondue_checkpoint.sh" "$step"
+    "$SCHEDULER" "$step" "$@"
 }
 
 # One lane: a family and an ordered list of steps, one checkpoint at a time.
@@ -132,35 +139,40 @@ mkdir -p "$LOG_ROOT"
 # them (and stops unless the folder is verified by then).
 echo "== pre-adding model entries"
 for step in "${SYNTH_PAIRS[@]}" "${SYNTH_TAILS[@]}"; do
-  [[ -d "${SYNTH_ROOT}/checkpoint-${step}" ]] && schedule_one synth "$SYNTH_ROOT" "$step" --config-only >/dev/null \
-    && echo "synth ${step}: entry ready"
+  if [[ -d "${SYNTH_ROOT}/checkpoint-${step}" ]]; then
+    schedule_one synth "$SYNTH_ROOT" "$step" --config-only >/dev/null
+    echo "synth ${step}: entry ready"
+  fi
 done
 for step in "${NOSYNTH_PAIRS[@]}" "${NOSYNTH_TAILS[@]}"; do
-  [[ -d "${NOSYNTH_ROOT}/checkpoint-${step}" ]] && schedule_one nosynth "$NOSYNTH_ROOT" "$step" --config-only >/dev/null \
-    && echo "nosynth ${step}: entry ready"
+  if [[ -d "${NOSYNTH_ROOT}/checkpoint-${step}" ]]; then
+    schedule_one nosynth "$NOSYNTH_ROOT" "$step" --config-only >/dev/null
+    echo "nosynth ${step}: entry ready"
+  fi
 done
 
 echo "== launching four lanes (logs under ${LOG_ROOT})"
-declare -A PIDS LABELS
+PIDS=()
+LABELS=()
 lane synth "$SYNTH_ROOT" pairs "${SYNTH_PAIRS[@]}" >"${LOG_ROOT}/lane-synth-pairs.log" 2>&1 &
-PIDS[$!]="synth/pairs"
+PIDS+=($!); LABELS+=("synth/pairs")
 lane synth "$SYNTH_ROOT" tails "${SYNTH_TAILS[@]}" >"${LOG_ROOT}/lane-synth-tails.log" 2>&1 &
-PIDS[$!]="synth/tails"
+PIDS+=($!); LABELS+=("synth/tails")
 lane nosynth "$NOSYNTH_ROOT" pairs "${NOSYNTH_PAIRS[@]}" >"${LOG_ROOT}/lane-nosynth-pairs.log" 2>&1 &
-PIDS[$!]="nosynth/pairs"
+PIDS+=($!); LABELS+=("nosynth/pairs")
 lane nosynth "$NOSYNTH_ROOT" tails "${NOSYNTH_TAILS[@]}" >"${LOG_ROOT}/lane-nosynth-tails.log" 2>&1 &
-PIDS[$!]="nosynth/tails"
+PIDS+=($!); LABELS+=("nosynth/tails")
 
 status=0
-for pid in "${!PIDS[@]}"; do
-  if wait "$pid"; then
-    echo "== lane ${PIDS[$pid]}: every checkpoint finished"
+for i in "${!PIDS[@]}"; do
+  if wait "${PIDS[$i]}"; then
+    echo "== lane ${LABELS[$i]}: every checkpoint finished"
   else
     rc=$?
     status=1
     case "$rc" in
-      42) echo "== lane ${PIDS[$pid]}: STOPPED ON A GATE — see ${LOG_ROOT}/lane-*.log" ;;
-      *) echo "== lane ${PIDS[$pid]}: some checkpoints did not finish cleanly — see ${LOG_ROOT}/lane-*.log" ;;
+      42) echo "== lane ${LABELS[$i]}: STOPPED ON A GATE — see ${LOG_ROOT}/lane-*.log" ;;
+      *) echo "== lane ${LABELS[$i]}: some checkpoints did not finish cleanly — see ${LOG_ROOT}/lane-*.log" ;;
     esac
   fi
 done

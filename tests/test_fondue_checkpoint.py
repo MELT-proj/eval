@@ -102,6 +102,14 @@ def test_config_only_adds_the_checkpoint_once(campaign):
     assert campaign["config"].read_text().count("- name: fondue-step-33000") == 1
 
 
+def test_unchanged_entry_is_not_rewritten(campaign):
+    """A second identical edit writes nothing: concurrent lanes stay race-free."""
+    run_script(campaign, "33000", "--config-only")
+    second = run_script(campaign, "33000", "--config-only")
+    assert "already up to date" in second.stdout
+    assert campaign["config"].read_text().count("- name: fondue-step-33000") == 1
+
+
 def test_config_only_keeps_the_model_list_ordered(campaign):
     run_script(campaign, "33000", "--config-only")
     text = campaign["config"].read_text()

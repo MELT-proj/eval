@@ -67,8 +67,10 @@ numbers join that series. The two questions the checkpoints were kept for:
   62000, 65000, 66000, 67000; no-synth 58000, 59000, 60000); gates on the
   `.verified` marker and socket liveness before each checkpoint, then calls
   the wrapper once per checkpoint (eval rounds + MetricX, as before) and
-  checks the run ended `148 done`. Both families run concurrently (two
-  packs in flight at most).
+  checks the run ended `148 done`. Each family runs two lanes (pairs, then
+  tails) concurrently — at most four packs in flight, per the user's choice.
+  The scheduler edits `campaign.yaml`, a file distinct from the
+  `config.yaml` snapshot evaluate.py rewrites inside the output folder.
 - Pre-flight once the socket is open: `squeue`/`df` on artemis, `evaluate.py
   plan` for both campaigns, and a look at the first pack's first log of the
   first checkpoint before letting the battery run unattended.

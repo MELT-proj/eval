@@ -123,8 +123,12 @@ if not starts:
 
 bounds = starts + [len(block)]
 entries = [block[starts[n] : bounds[n + 1]] for n in range(len(starts))]
-while entries and entries[-1] and not entries[-1][-1].strip():
-    entries[-1].pop()
+# An entry's slice carries the blank lines that separated it from the next
+# one; drop them here and let the join below add exactly one separator, or
+# repeated edits accumulate a new blank line per entry per run.
+for entry in entries:
+    while entry and not entry[-1].strip():
+        entry.pop()
 had_blank = any(not line.strip() for line in block)
 prefix = block[: starts[0]]
 
@@ -177,12 +181,19 @@ if dry:
     sys.exit(0)
 
 # Two lanes can schedule checkpoints of the same family at once (see
-# scripts/fondue_anneal_battery.sh), so the rewrite must be atomic: a reader
-# ever sees the old or the new whole file, never a torn one.
-tmp = path.with_name(path.name + ".tmp")
-tmp.write_text("\n".join(lines) + "\n")
-os.replace(tmp, path)
-print(f"{'rewritten' if already else 'added'} {model} in {path}")
+# scripts/fondue_anneal_battery.sh), so the rewrite must be atomic — a reader
+# ever sees the old or the new whole file, never a torn one — and the temp
+# file must be unique per process, so two concurrent edits never share it.
+# An edit that changes nothing writes nothing at all, which keeps the
+# common, everything-is-pre-added case free of concurrent writes.
+new_text = "\n".join(lines) + "\n"
+if new_text == path.read_text():
+    print(f"{model} already up to date in {path}")
+else:
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(new_text)
+    os.replace(tmp, path)
+    print(f"{'rewritten' if already else 'added'} {model} in {path}")
 PY
 }
 

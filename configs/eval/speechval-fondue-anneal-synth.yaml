@@ -14,10 +14,13 @@
 # is what the run trained with; never infer it.
 #
 # This file holds the seed entry (step 56000); the scheduler adds the rest:
-#   MELT_FONDUE_CONFIG=$EVAL_ROOT/speechval-fondue-anneal-synth/config.yaml \
+#   MELT_FONDUE_CONFIG=$EVAL_ROOT/speechval-fondue-anneal-synth/campaign.yaml \
 #   MELT_FONDUE_CKPT_ROOT=/mnt/scratch-nyx/giuseppe/fondue-anneal-keep \
 #   MELT_MODEL_PREFIX=fondue-anneal-synth scripts/fondue_checkpoint.sh <step>
-# and scripts/fondue_anneal_battery.sh drives the whole battery.
+# and scripts/fondue_anneal_battery.sh drives the whole battery. The scheduler
+# edits campaign.yaml, not config.yaml: evaluate.py rewrites
+# <output_dir>/config.yaml as its own snapshot, and the input the scheduler
+# edits must never be the file evaluate.py truncates mid-run.
 
 name: speechval-fondue-anneal-synth
 output_dir: ${EVAL_ROOT}/speechval-fondue-anneal-synth
