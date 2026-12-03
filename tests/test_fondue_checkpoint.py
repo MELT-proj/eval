@@ -168,6 +168,7 @@ def test_config_only_handles_a_generated_config(tmp_path):
     )
     doc = yaml.safe_load(config.read_text())  # the edit must leave valid YAML
     assert [m["name"] for m in doc["models"]] == ["fondue-step-32000", "fondue-step-45000"]
+    assert list(tmp_path.glob("*.tmp")) == []  # the atomic rewrite leaves no litter
     added = doc["models"][1]
     assert added["model"] == "melt/" + str(root / "checkpoint-45000")
     assert added["venv"] == "/venvs/melt-main/activate"

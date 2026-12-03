@@ -97,6 +97,7 @@ MODEL="${PREFIX}-step-${STEP}"
 # and share a hand-named one. Both must stay valid YAML.
 edit_config() {
   "$(command -v python3)" - "$CONFIG" "$MODEL" "$CKPT" "$PACK_TIME" "$1" <<'PY'
+import os
 import re
 import sys
 from pathlib import Path
@@ -175,7 +176,12 @@ if dry:
     print(f'pack time would be set to "{pack_time}"')
     sys.exit(0)
 
-path.write_text("\n".join(lines) + "\n")
+# Two lanes can schedule checkpoints of the same family at once (see
+# scripts/fondue_anneal_battery.sh), so the rewrite must be atomic: a reader
+# ever sees the old or the new whole file, never a torn one.
+tmp = path.with_name(path.name + ".tmp")
+tmp.write_text("\n".join(lines) + "\n")
+os.replace(tmp, path)
 print(f"{'rewritten' if already else 'added'} {model} in {path}")
 PY
 }
