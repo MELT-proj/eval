@@ -1,0 +1,335 @@
+# Every off-the-shelf SpeechVal baseline on the speechval TEST suite.
+#
+#   python scripts/evaluate.py plan  configs/eval/speechval-test-baselines.yaml --site bocconi
+#   python scripts/evaluate.py run   configs/eval/speechval-test-baselines.yaml --site bocconi --wait
+#   python scripts/evaluate.py score configs/eval/speechval-test-baselines.yaml --site bocconi --wait
+#
+# The suite is configs/eval/suites/speechval-test.yaml (test splits; local
+# Shars frozen, MCIF/AIR-Bench/VoiceBench read live). What a model does not
+# cover is a `skip`, and `plan` prints every one with its reason.
+#
+# Baselines only: MELT and SMURF are the systems under comparison, not
+# baselines, and their campaigns are configs/eval/baselines-v1.yaml and
+# configs/eval/smurf-v1.yaml.
+name: speechval-test-baselines
+output_dir: ${EVAL_ROOT}/speechval-test-baselines
+
+# in case they are run, but not considered as baselines v1
+table_exclude: [qwen2-audio-7b-instruct, gemma-4-e4b-it]
+
+models:
+  - name: qwen2-audio-7b-instruct
+    model: melt/hf/qwen2_audio
+    # 30 s window: clips over it are rejected per sample, not fatal. MCIF's
+    # long track is whole talks, so it cannot be read at all.
+    args: [-M, batch_size=8]
+    skip: [mcif-long-*]
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+
+  - name: qwen3-omni-30b-a3b-instruct
+    model: melt/hf/qwen3_omni
+    # batch 16 measured at 2.37 s/sample vs 4.0 at batch 4 (H200, 141 GB).
+    args: [-M, batch_size=16]
+    instruction:
+      asr: "Transcribe this {lang} audio."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+
+  # transcribe, or translate into English (only)
+  - name: whisper-large-v3
+    model: melt/hf/whisper
+    args: [-M, batch_size=8]
+    args_by_task:
+      st: [-M, task=translate]
+    skip:
+      - air-bench-chat-speech
+      - mcif-asr
+      - mcif-st
+      - mcif-sfp
+      - voicebench-programmatic
+      - fleurs24-st-enx-test
+      - covost2-enx-test
+      - europarl-st-enx-test
+      - europarl-st-multilingual-test
+
+  - name: desta2.5-audio
+    model: melt/hf/desta25
+    venv: ${DESTA_VENV_PATH}
+    # 30 s window; MCIF SFP is n/a
+    args: [-M, batch_size=8]
+    skip: [mcif-long-*, mcif-sfp]
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+    # Authors' system prompts (docs/baseline-providers.md)
+    system:
+      default: "Focus on the audio clips and instruction."
+      asr: "Focus on the audio clips and instruction. Respond directly without any other words"
+      chunked_asr: "Focus on the audio clips and instruction. Respond directly without any other words"
+      audio_mcq: "Focus on the audio clips and instruction. Choose one of the options without any explanation."
+
+
+  - name: apertus-1.5-8b
+    model: melt/hf/apertus
+    venv: ${APERTUS_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+
+  # Gemma 4 E4B and 12B: the model card's own ASR/ST prompts. 
+  # 30 s limit; MCIF long track is skipped.
+  - name: gemma-4-e4b-it
+    model: melt/hf/gemma4
+    venv: ${GEMMA_VENV_PATH}
+    args: [-M, batch_size=8]
+    skip: [mcif-long-*]
+    instruction:
+      asr: "Transcribe the following speech segment in {lang} into {lang} text.\n\nFollow these specific instructions for formatting the answer:\n* Only output the transcription, with no newlines.\n* When transcribing numbers, write the digits, i.e. write 1.7 and not one point seven, and write 3 instead of three."
+      st: "Transcribe the following speech segment in {src_lang}, then translate it into {tgt_lang}.\nWhen formatting the answer, first output the transcription in {src_lang}, then one newline, then output the string '{tgt_lang}: ', then the translation in {tgt_lang}."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+
+  - name: gemma-4-12b-it
+    model: melt/hf/gemma4
+    venv: ${GEMMA_VENV_PATH}
+    args: [-M, batch_size=4, -M, path=google/gemma-4-12b-it,
+           -M, revision=43c9d014b231474fa7212dbb48a762566c2b255d]
+    skip: [mcif-long-*]
+    instruction:
+      asr: "Transcribe the following speech segment in {lang} into {lang} text.\n\nFollow these specific instructions for formatting the answer:\n* Only output the transcription, with no newlines.\n* When transcribing numbers, write the digits, i.e. write 1.7 and not one point seven, and write 3 instead of three."
+      st: "Transcribe the following speech segment in {src_lang}, then translate it into {tgt_lang}.\nWhen formatting the answer, first output the transcription in {src_lang}, then one newline, then output the string '{tgt_lang}: ', then the translation in {tgt_lang}."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+
+  # Phi-4-multimodal, en<->{de,es,fr,it,pt} only. 
+  # prompts are literal per pair because this venv has no language-name table
+  - name: phi-4-multimodal-instruct
+    model: melt/hf/phi4_multimodal
+    venv: ${PHI4_VENV_PATH}
+    languages: [en, de, es, fr, it, pt]
+    args: [-M, batch_size=8]
+    skip:
+      - mcif-long-*
+      - fleurs-bg_en
+      - fleurs-cs_en
+      - fleurs-da_en
+      - fleurs-el_en
+      - fleurs-et_en
+      - fleurs-fi_en
+      - fleurs-ga_en
+      - fleurs-hr_en
+      - fleurs-hu_en
+      - fleurs-lt_en
+      - fleurs-lv_en
+      - fleurs-mt_en
+      - fleurs-nl_en
+      - fleurs-pl_en
+      - fleurs-ro_en
+      - fleurs-sk_en
+      - fleurs-sl_en
+      - fleurs-sv_en
+      - fleurs-en_bg
+      - fleurs-en_cs
+      - fleurs-en_da
+      - fleurs-en_el
+      - fleurs-en_et
+      - fleurs-en_fi
+      - fleurs-en_ga
+      - fleurs-en_hr
+      - fleurs-en_hu
+      - fleurs-en_lt
+      - fleurs-en_lv
+      - fleurs-en_mt
+      - fleurs-en_nl
+      - fleurs-en_pl
+      - fleurs-en_ro
+      - fleurs-en_sk
+      - fleurs-en_sl
+      - fleurs-en_sv
+      - covost2-ca_en
+      - covost2-cy_en
+      - covost2-et_en
+      - covost2-fa_en
+      - covost2-id_en
+      - covost2-lv_en
+      - covost2-mn_en
+      - covost2-nl_en
+      - covost2-ru_en
+      - covost2-sl_en
+      - covost2-sv_en
+      - covost2-ta_en
+      - covost2-en_ca
+      - covost2-en_cy
+      - covost2-en_et
+      - covost2-en_fa
+      - covost2-en_id
+      - covost2-en_lv
+      - covost2-en_mn
+      - covost2-en_sl
+      - covost2-en_sv
+      - covost2-en_ta
+      - europarl-st-pl_en
+      - europarl-st-ro_en
+      - europarl-st-nl_en
+      - europarl-st-en_pl
+      - europarl-st-en_ro
+      - europarl-st-en_nl
+      - europarl-st-multilingual-test
+      - mcif-short-fixed-zh
+      - mcif-short-mixed-zh
+      - mcif-long-fixed-zh
+      - voxpopuli-nl
+      - voxpopuli-pl
+      - voxpopuli-hu
+      - voxpopuli-cs
+      - voxpopuli-fi
+      - voxpopuli-hr
+      - voxpopuli-sk
+      - voxpopuli-sl
+      - voxpopuli-et
+      - voxpopuli-lt
+    instruction:
+      asr: "Transcribe the audio clip into text."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+      st:
+        fleurs-de_en: "Translate the audio to English."
+        fleurs-en_de: "Translate the audio to German."
+        covost2-de_en: "Translate the audio to English."
+        europarl-st-de_en: "Translate the audio to English."
+        europarl-st-en_de: "Translate the audio to German."
+        fleurs-es_en: "Translate the audio to English."
+        fleurs-en_es: "Translate the audio to Spanish."
+        covost2-es_en: "Translate the audio to English."
+        europarl-st-es_en: "Translate the audio to English."
+        europarl-st-en_es: "Translate the audio to Spanish."
+        fleurs-fr_en: "Translate the audio to English."
+        fleurs-en_fr: "Translate the audio to French."
+        covost2-fr_en: "Translate the audio to English."
+        europarl-st-fr_en: "Translate the audio to English."
+        europarl-st-en_fr: "Translate the audio to French."
+        fleurs-it_en: "Translate the audio to English."
+        fleurs-en_it: "Translate the audio to Italian."
+        covost2-it_en: "Translate the audio to English."
+        europarl-st-it_en: "Translate the audio to English."
+        europarl-st-en_it: "Translate the audio to Italian."
+        fleurs-pt_en: "Translate the audio to English."
+        fleurs-en_pt: "Translate the audio to Portuguese."
+        covost2-pt_en: "Translate the audio to English."
+        europarl-st-pt_en: "Translate the audio to English."
+        europarl-st-en_pt: "Translate the audio to Portuguese."
+        covost2-en_de: "Translate the audio to German."
+
+  # Cohere Transcribe: transcription only, 14 languages. The instruction is the bare ISO code
+  - name: cohere-transcribe
+    model: melt/hf/cohere_transcribe
+    venv: ${COHERE_VENV_PATH}
+    languages: [ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh]
+    args: [-M, batch_size=8]
+    instruction_override: true
+    instruction:
+      asr: "{lang_code}"
+    skip:
+      - fleurs24-st-xen-test
+      - fleurs24-st-enx-test
+      - covost2-xen-test
+      - covost2-enx-test
+      - europarl-st-xen-test
+      - europarl-st-enx-test
+      - europarl-st-multilingual-test
+      - mcif-asr
+      - mcif-st
+      - mcif-sfp
+      - air-bench-chat-speech
+      - voicebench-programmatic
+      - voxpopuli-ro
+      - voxpopuli-hu
+      - voxpopuli-cs
+      - voxpopuli-fi
+      - voxpopuli-hr
+      - voxpopuli-sk
+      - voxpopuli-sl
+      - voxpopuli-et
+      - voxpopuli-lt
+
+  # Canary-1b-v2: NeMo AED. The instruction is a three-field spec, not a prompt.
+  # It transcribes its 23 languages and translates to/from English only.
+  - name: canary-1b-v2
+    model: melt/hf/canary
+    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, sk, sl, sv]
+    args: [-M, batch_size=16]
+    skip:
+      - mcif-asr
+      - mcif-st
+      - mcif-sfp
+      - air-bench-chat-speech
+      - voicebench-programmatic
+      - europarl-st-multilingual-test
+      - fleurs-ga_en
+      - fleurs-en_ga
+      - covost2-ca_en
+      - covost2-cy_en
+      - covost2-fa_en
+      - covost2-id_en
+      - covost2-mn_en
+      - covost2-ru_en
+      - covost2-ta_en
+      - covost2-en_ca
+      - covost2-en_cy
+      - covost2-en_fa
+      - covost2-en_id
+      - covost2-en_mn
+      - covost2-en_ta
+    instruction:
+      asr: "asr|{lang_code}|{lang_code}"
+      st: "st|{src_lang_code}|{tgt_lang_code}"
+
+  # Voxtral Mini 3B (Mistral)
+  # ASR goes through the model's own transcription
+  # request, selected by `transcribe|<lang>`; 
+  # every other task is a chat prompt. 
+  # No audio window (the processor splits long audio), 
+  # so MCIF's long track stays in.
+  - name: voxtral-mini-3b
+    model: melt/hf/voxtral
+    venv: ${VOXTRAL_VENV_PATH}
+    languages: [en, es, fr, pt, hi, de, nl, it]
+    args: [-M, batch_size=8]
+    instruction_override: true
+    instruction:
+      asr: "transcribe|{lang_code}"
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+
+  # AZeroS (AudenAI)
+  # Tuned without instructions, so these prompts are ours
+  # TODO: this may need tunning
+  # Auden's evaluation keeps clips to 50 s, so
+  # MCIF's long track (whole talks) is out; the ~47 s SFP clips fit.
+  - name: azeros
+    model: melt/hf/azeros
+    venv: ${AZEROS_VENV_PATH}
+    # `strict=false` for the first load: the checkpoint excludes the LLM and the two encoders (`exclude_from_checkpoint`), which Auden then loads from their
+    # own subfolders with strict=True. Loading with strict=True fails on those keys
+    args: [-M, batch_size=8, -M, strict=false]
+    skip: [mcif-long-*]
+    mcq_instruction: "{question}\nThe answer could be: {options}\nPlease make your choice among A/B/C/D and do not output other texts."
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+
+
+benchmarks: configs/eval/suites/speechval-test.yaml

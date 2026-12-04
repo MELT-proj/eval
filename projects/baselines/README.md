@@ -7,6 +7,7 @@ ASR/ST sets, etc.), as one table.
 configs/eval/baselines-v1.yaml     # which models × which benchmark slices
 scripts/evaluate.py                # runs them, one job per (model, slice)
 projects/baselines/report.py       # logs → summary.csv, results_long.csv, results.xlsx
+projects/baselines/latex_table.py  # logs → table.tex (one paper-ready table)
 ```
 
 ## Run it
@@ -54,6 +55,24 @@ the same way:
 | `results.xlsx` › `summary`     | Models × headline metric per slice                                |
 | `results.xlsx` › `<benchmark>` | Models × every metric the scorer logged                           |
 | `results.xlsx` › `runs`        | The log each row came from, its model, date and sample count      |
+| `table.tex`                    | One `longtable` for a paper: task → benchmark → language/direction |
 
 Headline metrics: `corpus_wer_raw` (ASR), `corpus_bleu` (ST), `wer_<id>`/`bleu_<id>`
 (MCIF chunked), `choice_accuracy` (AIR-Bench Foundation), `accuracy` (judge).
+
+### Latex table
+
+`table.tex` is one `longtable` grouped by task (ASR, ST, SQA/SLU), benchmark,
+and language or translation direction, with one column per model. 
+
+Run it on its own, or keep it fresh while a campaign runs:
+
+```bash
+python projects/baselines/latex_table.py --log-root <output>/logs --out <output>/results
+python projects/baselines/latex_table.py ... --watch 60
+```
+
+`--models` restricts it to the campaign's models, so another user's logs in a
+shared folder do not leak into the table. Missing slices are `--`; WER is raw
+corpus WER in percent. MetricX and MCIF's official COMET/BERTScore are post-hoc
+and remain in the CSV/Excel.

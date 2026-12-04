@@ -1,0 +1,53 @@
+# Multilingual LibriSpeech (MLS) test set on the Bocconi
+# azeros tree (`mls/<language>/test`), full `test` split, no max_samples.
+#
+# The azeros tree is plain Shar without `.idx`, so index a copy first (the
+# audio tars stay in place; only the manifests and indexes are written):
+#
+#   python scripts/index_shar.py $AZEROS_DIR $AZEROS_INDEXED_DIR \
+#       mls/{dutch,english,french,german,italian,polish,portuguese,spanish}/test
+#   melteval freeze configs/shar/mls-test.yaml -o <frozen>/mls-test
+#   export MLS_SET=<frozen>/mls-test
+name: mls-test
+seed: 0
+
+input_cfg:
+  - type: lhotse_shar
+    shar_path: ${AZEROS_INDEXED_DIR}/mls/dutch/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: nl, dataset_id: mls_sidon}
+
+  - type: lhotse_shar
+    shar_path: ${AZEROS_INDEXED_DIR}/mls/english/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: en, dataset_id: mls_sidon}
+
+  - type: lhotse_shar
+    shar_path: ${AZEROS_INDEXED_DIR}/mls/french/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: fr, dataset_id: mls_sidon}
+
+  - type: lhotse_shar
+    shar_path: ${AZEROS_INDEXED_DIR}/mls/german/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: de, dataset_id: mls_sidon}
+
+  - type: lhotse_shar
+    shar_path: ${AZEROS_INDEXED_DIR}/mls/italian/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: it, dataset_id: mls_sidon}
+
+  - type: lhotse_shar
+    shar_path: ${AZEROS_INDEXED_DIR}/mls/polish/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: pl, dataset_id: mls_sidon}
+
+  - type: lhotse_shar
+    shar_path: ${AZEROS_INDEXED_DIR}/mls/portuguese/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: pt, dataset_id: mls_sidon}
+
+  - type: lhotse_shar
+    shar_path: ${AZEROS_INDEXED_DIR}/mls/spanish/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: es, dataset_id: mls_sidon}

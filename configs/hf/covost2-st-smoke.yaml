@@ -1,0 +1,27 @@
+# Smoke subset of the CoVoST2 X->en HF spec that used to live at
+# configs/hf/covost2.yaml (removed when SpeechVal moved to Shar frozen sets).
+# The corpus, pinned revision, columns and tags are unchanged; only the German
+# direction is kept and capped at 10 clips, so every model venv can exercise
+# the ST path without needing melt-proj/lhotse to read a Shar locator.
+#
+#   inspect eval melteval/tasks.py@st --model melt/hf/<model> \
+#     -T spec=configs/hf/covost2-st-smoke.yaml -T dataset_id=covost2-de_en
+name: covost2-st-smoke
+seed: 0
+
+input_cfg:
+  - type: hf_dataset
+    repo: fixie-ai/covost2
+    name: de_en
+    split: test
+    revision: 17c8c81e331e7a6929118121771a58c7ef7331d8
+    text_column: translation
+    source_text_column: sentence
+    id_column: id
+    max_samples: 10
+    seed: 0
+    tags:
+      task: st
+      src_lang: de
+      tgt_lang: en
+      dataset_id: covost2-de_en

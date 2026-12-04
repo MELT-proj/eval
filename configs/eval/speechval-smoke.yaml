@@ -1,0 +1,157 @@
+# Smoke test for every off-the-shelf SpeechVal baseline: one ASR slice
+# (LibriSpeech dummy, 73 clips) and one ST slice (10 CoVoST2 German clips into
+# English). Not a campaign: run it with --limit to keep each slice to a handful
+# of samples, and expect it under <output_dir>/smoke-limit<N>/.
+#
+#   python scripts/evaluate.py plan   configs/eval/speechval-smoke.yaml --site bocconi
+#   python scripts/evaluate.py run    configs/eval/speechval-smoke.yaml --site bocconi \
+#     --limit 5 --models qwen2-audio-7b-instruct qwen3-omni-30b-a3b-instruct \
+#              whisper-large-v3 desta2.5-audio --wait
+#   python scripts/evaluate.py score  configs/eval/speechval-smoke.yaml --site bocconi \
+#     --models qwen2-audio-7b-instruct --wait
+#
+# Apertus-1.5-8B and Cohere Transcribe are gated on the Hub: both need a token
+# and an account that accepted their terms, then `prefetch` once on the login
+# node. Cohere is ASR-only, so its ST slice is skipped. The main SMURF venv pins
+# transformers 4.57 (NeMo), so Cohere runs from the transformers-5.23 venv named
+# by COHERE_VENV_PATH. Gemma 4 and Phi-4 need their own pre-5/5+ stacks; see the
+# per-model comments below and infra/sites/bocconi.sh.
+
+name: speechval-smoke
+output_dir: ${EVAL_ROOT}/speechval-smoke
+
+models:
+  - name: qwen2-audio-7b-instruct
+    model: melt/hf/qwen2_audio
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+
+  - name: qwen3-omni-30b-a3b-instruct
+    model: melt/hf/qwen3_omni
+    args: [-M, batch_size=4]
+    instruction:
+      asr: "Transcribe this {lang} audio."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+
+  # One checkpoint, two modes: transcribe, or translate into English.
+  - name: whisper-large-v3
+    model: melt/hf/whisper
+    args: [-M, batch_size=8]
+    args_by_task:
+      st: [-M, task=translate]
+
+  - name: cohere-transcribe
+    model: melt/hf/cohere_transcribe
+    venv: ${COHERE_VENV_PATH}
+    args: [-M, batch_size=8]
+    # ASR only. The instruction is the ISO language code, not a sentence.
+    skip: [covost2-st-smoke]
+    instruction:
+      asr: "{lang_code}"
+
+  - name: desta2.5-audio
+    model: melt/hf/desta25
+    venv: ${DESTA_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+    system:
+      default: "Focus on the audio clips and instruction."
+      asr: "Focus on the audio clips and instruction. Respond directly without any other words"
+      chunked_asr: "Focus on the audio clips and instruction. Respond directly without any other words"
+      audio_mcq: "Focus on the audio clips and instruction. Choose one of the options without any explanation."
+
+  - name: apertus-1.5-8b
+    model: melt/hf/apertus
+    venv: ${APERTUS_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+
+  # Voxtral Mini 3B: ASR goes through the model's own transcription request
+  # (`transcribe|<lang>`, the authors' way to run it); everything else is a chat
+  # prompt. `instruction_override` makes that ASR instruction win over the prompt
+  # MCIF ships. 8 languages (docs/baseline-providers.md); the rest is skipped.
+  - name: voxtral-mini-3b
+    model: melt/hf/voxtral
+    venv: ${VOXTRAL_VENV_PATH}
+    languages: [en, es, fr, pt, hi, de, nl, it]
+    args: [-M, batch_size=8]
+    instruction_override: true
+    instruction:
+      asr: "transcribe|{lang_code}"
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+
+  # AZeroS: Qwen2.5-7B behind two Zipformer encoders, from Auden's own package
+  # (own venv, AUDEN_AZEROS_DIR). Tuned without instructions and the card gives
+  # no ASR/ST prompt, so these are ours: check a smoke run's transcripts first.
+  # The card's AIR-Bench footnote adds the A/B/C/D sentence for multiple choice.
+  - name: azeros
+    model: melt/hf/azeros
+    venv: ${AZEROS_VENV_PATH}
+    args: [-M, batch_size=8, -M, strict=false]
+    mcq_instruction: "{question}\nThe answer could be: {options}\nPlease make your choice among A/B/C/D and do not output other texts."
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+
+  # Gemma 4 needs transformers' AutoModelForMultimodalLM (>=5.16) and
+  # torchvision; the main SMURF venv (transformers 4.57) cannot load it.
+  - name: gemma-4-e4b-it
+    model: melt/hf/gemma4
+    venv: ${GEMMA_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe the following speech segment in {lang} into {lang} text.\n\nFollow these specific instructions for formatting the answer:\n* Only output the transcription, with no newlines.\n* When transcribing numbers, write the digits, i.e. write 1.7 and not one point seven, and write 3 instead of three."
+      st: "Transcribe the following speech segment in {src_lang}, then translate it into {tgt_lang}.\nWhen formatting the answer, first output the transcription in {src_lang}, then one newline, then output the string '{tgt_lang}: ', then the translation in {tgt_lang}."
+
+  # User-requested 12B variant of the same architecture. The provider pins the
+  # E4B checkpoint, so this entry overrides path/revision explicitly; there is
+  # no 12B entry in the campaign configs.
+  - name: gemma-4-12b-it
+    model: melt/hf/gemma4
+    venv: ${GEMMA_VENV_PATH}
+    args: [-M, batch_size=4, -M, path=google/gemma-4-12b-it, -M, revision=43c9d014b231474fa7212dbb48a762566c2b255d]
+    instruction:
+      asr: "Transcribe the following speech segment in {lang} into {lang} text.\n\nFollow these specific instructions for formatting the answer:\n* Only output the transcription, with no newlines.\n* When transcribing numbers, write the digits, i.e. write 1.7 and not one point seven, and write 3 instead of three."
+      st: "Transcribe the following speech segment in {src_lang}, then translate it into {tgt_lang}.\nWhen formatting the answer, first output the transcription in {src_lang}, then one newline, then output the string '{tgt_lang}: ', then the translation in {tgt_lang}."
+
+  # The Hub repo ships its own code and predates transformers 5, so it runs in
+  # the transformers-4.57 venv (VENV_PATH).
+  - name: phi-4-multimodal-instruct
+    model: melt/hf/phi4_multimodal
+    venv: ${PHI4_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe the audio clip into text."
+      st: "Translate the audio to English."
+
+  # NeMo AED model, not transformers. It uses the main venv's NeMo install.
+  - name: canary-1b-v2
+    model: melt/hf/canary
+    args: [-M, batch_size=16]
+    instruction:
+      asr: "asr|{lang_code}|{lang_code}"
+      st: "st|{src_lang_code}|{tgt_lang_code}"
+
+benchmarks:
+  # The full LibriSpeech test-clean spec used by the campaigns, capped by
+  # `--limit` at run time. Real clips, not the 73-clip dummy fixture.
+  - name: librispeech-test-clean
+    spec: configs/hf/librispeech-hf-test-clean.yaml
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: librispeech-test-clean}
+
+  # Live HF spec: 10 German clips, English references, read without a Shar
+  # locator so the model-specific venvs (Desta, Apertus) can load the audio too.
+  - name: covost2-st-smoke
+    spec: configs/hf/covost2-st-smoke.yaml
+    needs_instruction: true
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: st, dataset_id: covost2-de_en, post_scorers: [melteval/rescore.py@metricx_scorer]}

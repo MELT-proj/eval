@@ -30,7 +30,7 @@ import logging
 from pathlib import Path
 
 import pandas as pd
-from inspect_ai.log import read_eval_log, read_eval_log_samples # type: ignore
+from inspect_ai.log import read_eval_log, read_eval_log_samples  # type: ignore
 
 
 logger = logging.getLogger(__name__)
@@ -43,8 +43,9 @@ HEADLINE = {
     # (melteval.scorers.strip_transcript_preamble), and how often it applied.
     # Multilingual sets (VoxPopuli, FLEURS) are reported per language too.
     "asr": ["corpus_wer_raw", "corpus_wer_extracted", "preamble_rate", "wer_*", "cer_*"],
-    # comet: post-hoc, melteval/rescore.py.
-    "st": ["corpus_bleu", "comet"],
+    # Post-hoc neural metric, melteval/rescore.py: MetricX is the suite's ST
+    # metric; COMET remains for the configs that backfill it.
+    "st": ["corpus_bleu", "comet", "metricx"],
     # Same three as asr, per dataset_id (wer_<id>, wer_extracted_<id>).
     "chunked_asr": ["wer_*", "preamble_rate"],
     # official_trans_comet: post-hoc, melteval/mcif_scoring.py.

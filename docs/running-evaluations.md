@@ -18,6 +18,8 @@ who runs it:
 | `melt/hf/qwen3_omni`  | Qwen3-Omni-30B-A3B-Instruct, transformers       | `hf`                            |
 | `melt/hf/whisper`     | Whisper large-v3 (ignores the instruction)      | `hf`                            |
 | `melt/hf/desta25`     | DeSTA2.5-Audio,`desta` package (own venv)     | `hf`                            |
+| `melt/hf/voxtral`     | Voxtral Mini 3B, transformers + mistral-common  | `hf`                            |
+| `melt/hf/azeros`      | AZeroS, Auden's `AzerosModel` (own venv)        | `hf`                            |
 | `smurf/<checkpoint>`  | a SMURF (NeMo) checkpoint, SALM's`generate()` | `smurf`                         |
 | `melt/vllm/<model>`   | reserved, not implemented                       | —                                |
 
@@ -115,6 +117,20 @@ Useful options: `--models a b`, `--benchmarks x`, `--out DIR` (instead of
 `output_dir`), and `run --limit 5` for a smoke test (5 samples per job, written
 to `<output_dir>/smoke-limit5/` so it never counts as the real run).
 
+### The paper table
+
+`report` (and `run --wait`, which calls it) also writes
+`<output_dir>/results/table.tex`: one `longtable`, grouped by task, benchmark
+and language, with one column per model and the best value per row in bold.
+Cells a model cannot cover (a `languages` or `skip` rule in the config) are
+`n/a`; slices with no successful log yet are `--`.
+
+A baseline can stay in the campaign and still be left out of that table -- for
+example one that ran in a first pass and was then stopped -- by listing it under
+a top-level `table_exclude:` in the config. Its logs, and its rows in
+`results/summary.csv` / `results.xlsx`, are untouched.
+
+
 ### Where it runs
 
 - `--site <name>`: through SLURM, using `infra/sites/<name>.sh` for the venv,
@@ -139,6 +155,12 @@ exports `MELT_PACK_GPUS` (JUPITER: 4), `run` submits the pending slices as
   `report`, `score` and the watcher work as before. A slice that failed, or
   that the pack ran out of time for, is `failed`/`missing` and the next `run`
   retries it, in a new pack.
+
+On a site where one GPU per job is the norm, packing still pays when the queue
+is capped: a slot then holds many slices instead of one. `MELT_PACK_GPUS=1`
+turns it on for a single run, and `MELT_PACK_TIME` / `MELT_PACK_MAX_SLICES`
+size the packs to the slices at hand (Bocconi: 12 Europarl slices per pack,
+10 h ceiling), so the long-slice run can stay unpacked.
 
 The command does not change:
 

@@ -18,6 +18,11 @@
 # which dropped httpcore, and every scoring job then dies on `import inspect_ai`
 # with ModuleNotFoundError: No module named 'httpcore'.
 #
+# sentencepiece is pinned to 0.2.2 because unbabel-comet pins protobuf<5 while
+# sentencepiece >=0.2.3 generates protobuf code that imports `runtime_version`
+# (protobuf>=5.29). Without the pin, MetricX's tokenizer fails at scoring time
+# with `ImportError: cannot import name 'runtime_version' from 'google.protobuf'`.
+#
 # Environment overrides:
 #   MCIF_REPO        mcif-bench source        (default: the upstream git URL)
 #   MCIF_COMMIT      revision to install      (default: the 2.0-line commit)
@@ -63,7 +68,7 @@ uv venv --clear --python "$METRICS_PYTHON" --python-preference only-managed "$VE
 
 VIRTUAL_ENV="$VENV_DIR" uv pip install -e . \
     "mcif-bench @ git+${MCIF_REPO}@${MCIF_COMMIT}" \
-    "setuptools<81" "transformers<5"
+    "setuptools<81" "transformers<5" "sentencepiece==0.2.2"
 
 # What the scoring jobs actually import, plus the two failure modes that do not
 # show up until a job is already on a GPU: a missing httpcore (inspect_ai) and

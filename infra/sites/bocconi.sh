@@ -22,16 +22,78 @@ export MELT_VENV_PATH="${MELT_VENV_PATH:-$HOME/repos/eval/.venv-melt/bin/activat
 # DeSTA2.5-Audio needs the `desta` package in its own venv (docs/baseline-providers.md).
 export DESTA_VENV_PATH="${DESTA_VENV_PATH:-$HOME/repos/eval/.venv-desta/bin/activate}"
 
+# Apertus-1.5 needs Swiss AI's fork of transformers, so it gets its own venv too
+# (docs/baseline-providers.md).
+export APERTUS_VENV_PATH="${APERTUS_VENV_PATH:-$HOME/repos/eval/.venv-apertus/bin/activate}"
+
+# Cohere Transcribe needs transformers>=5.4, while the SMURF venv above is
+# pinned to 4.57 by NeMo. It shares the MELT venv, which already carries the
+# HF extras at transformers 5.23; override this to give it a dedicated venv.
+# The Hub repo is gated, so its checkpoint still has to be prefetched with
+# HF_TOKEN set on the login node (docs/baseline-providers.md).
+export COHERE_VENV_PATH="${COHERE_VENV_PATH:-$HOME/repos/eval/.venv-melt/bin/activate}"
+
+# Gemma 4 is loaded through transformers' AutoModelForMultimodalLM (>=5.16)
+# and its processor imports torchvision. The SMURF venv (transformers 4.57)
+# cannot load it, so it shares the transformers-5.23 venv above.
+export GEMMA_VENV_PATH="${GEMMA_VENV_PATH:-$HOME/repos/eval/.venv-melt/bin/activate}"
+
+# Voxtral Mini's processor tokenizes through mistral-common, which no other venv
+# carries. It runs on the transformers-5.23 MELT venv once
+# `uv pip install "mistral-common[audio]>=1.8.1"` is added; override for a dedicated venv.
+export VOXTRAL_VENV_PATH="${VOXTRAL_VENV_PATH:-$HOME/repos/eval/.venv-melt/bin/activate}"
+
+# AZeroS comes from Auden's own package (numpy<2, its own torch pin), so it gets its own
+# venv (docs/baseline-providers.md), plus a checkout of Auden's examples/azeros.
+export AZEROS_VENV_PATH="${AZEROS_VENV_PATH:-$HOME/repos/eval/.venv-azeros/bin/activate}"
+export AUDEN_AZEROS_DIR="${AUDEN_AZEROS_DIR:-$HOME/repos/Auden/examples/azeros}"
+
+# Phi-4-multimodal's remote code needs the model card's pre-5 stack
+# (transformers==4.48.2, peft==0.14): under 4.57 its Phi4MMModel no longer
+# exposes prepare_inputs_for_generation and peft's vision adapter fails to load.
+# Built on scratch with the card's torch/torchvision pins.
+export PHI4_VENV_PATH="${PHI4_VENV_PATH:-/scratch/${USER}/venvs/phi4/bin/activate}"
+
+# Post-hoc metrics (MetricX, COMET, MCIF's official WER/BERTScore) in a venv of
+# their own, built with infra/setup/metrics_venv.sh. Keep it on BeeGFS, not
+# $HOME: it pins transformers<5 and pulls torch, so it must not share the model
+# venv. `evaluate.py score` reads METRICS_VENV_PATH from here.
+export METRICS_VENV_PATH="${METRICS_VENV_PATH:-/scratch/${USER}/venvs/metrics-eval/bin/activate}"
+
 # --- storage (host paths) -------------------------------------------------
+# The SentencePiece model spBLEU loads (sacrebleu's flores200 tokenizer). The
+# `st` task checks it before generating; stage it with the recipe in README.md,
+# "Staging the spBLEU model".
+export SACREBLEU="${SACREBLEU:-/scratch/${USER}/sacrebleu}"
+
 # The HF cache lives on BeeGFS (/scratch -> /mnt/beegfsnew/scratch), not under
 # $HOME: /home has a 180 GB per-user quota, and one baseline's weights
 # (Qwen3-Omni, ~70 GB) plus a benchmark's parquet fill most of it. Keep the
 # login shell on the same cache (`export HF_HOME=...` in ~/.bashrc), or a
 # download made there is not the one the job reads.
 export HF_HOME="${HF_HOME:-/scratch/${USER}/hf_cache}"
-export OUTPUT_DIR="${OUTPUT_DIR:-$HOME/scratch/eval-logs}"
+# Everything a campaign writes (config.yaml, logs/, results/) goes on BeeGFS,
+# not $HOME: /home has a 180 GB per-user quota and a full test campaign's
+# inspect logs (one JSON per sample, CoVoST alone is 329k samples) outgrow it.
+export OUTPUT_DIR="${OUTPUT_DIR:-/scratch/${USER}/eval-logs}"
 # Where scripts/evaluate.py puts each campaign (configs/eval/*.yaml: output_dir).
-export EVAL_ROOT="${EVAL_ROOT:-$HOME/scratch/eval-runs}"
+export EVAL_ROOT="${EVAL_ROOT:-/scratch/${USER}/eval-runs}"
+
+# --- corpora and frozen test sets (speechval-test) --------------------------
+# Local Shar trees. The test frozen sets reference audio by absolute path, so
+# they only work on the machine that produced them.
+export AZEROS_DIR="${AZEROS_DIR:-$HOME/data/smurf/azeros}"
+export AZEROS_INDEXED_DIR="${AZEROS_INDEXED_DIR:-$HOME/data/smurf/azeros-indexed}"
+export LOCAL_DATASETS_DIR="${LOCAL_DATASETS_DIR:-$HOME/data/smurf/shar}"
+export FROZEN_ROOT="${FROZEN_ROOT:-/scratch/${USER}/frozen/speechval-test}"
+# One per local-Shar benchmark of configs/eval/suites/speechval-test.yaml.
+export VOXPOPULI_SET="${VOXPOPULI_SET:-$FROZEN_ROOT/voxpopuli-test}"
+export MLS_SET="${MLS_SET:-$FROZEN_ROOT/mls-test}"
+export FLEURS24_ASR_SET="${FLEURS24_ASR_SET:-$FROZEN_ROOT/fleurs24-asr-test}"
+export FLEURS24_ST_XEN_SET="${FLEURS24_ST_XEN_SET:-$FROZEN_ROOT/fleurs24-st-xen-test}"
+export FLEURS24_ST_ENX_SET="${FLEURS24_ST_ENX_SET:-$FROZEN_ROOT/fleurs24-st-enx-test}"
+export COVOST2_SET="${COVOST2_SET:-$FROZEN_ROOT/covost2-test}"
+export EUROPARL_ST_SET="${EUROPARL_ST_SET:-$FROZEN_ROOT/europarl-st-test}"
 export TMPDIR="${TMPDIR:-$HOME/scratch/triton-eval}"
 export TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-$TMPDIR}"
 

@@ -1,0 +1,378 @@
+# speechval TEST suite: the test half of the speechval validation/test split,
+# shared by the campaigns in configs/eval/ (`benchmarks: <this file>`). A
+# campaign that runs part of it uses `skip`, never its own copy of the list.
+#
+# Every split here is the *test* split, full (no `max_samples`) except where a
+# corpus itself caps one (see each source spec). The dev twin is
+# `configs/eval/suites/speechval-dev.yaml`.
+#
+# Frozen sets (CPU-only `melteval freeze`, see docs/speechval.md):
+#   VOXPOPULI_SET        configs/shar/voxpopuli-test.yaml
+#   MLS_SET              configs/shar/mls-test.yaml
+#   FLEURS24_ASR_SET     configs/shar/fleurs24-asr-test-bocconi.yaml
+#   FLEURS24_ST_XEN_SET  configs/shar/fleurs24-st-xen-test.yaml
+#   FLEURS24_ST_ENX_SET  configs/shar/fleurs24-st-enx-test.yaml
+#   COVOST2_SET          configs/shar/st-eval-campaign-v1.yaml
+#   EUROPARL_ST_SET      configs/shar/europarl-st-test.yaml
+#
+# MCIF, AIR-Bench and VoiceBench are published, revision-pinned HF benchmarks:
+# they are read live from their specs, with no freeze pass.
+#
+# `time:` is the SLURM wall clock of one slice (a ceiling, not a reservation);
+# the site file picks the shortest partition that fits it.
+
+benchmarks:
+  # --- ASR ----------------------------------------------------------------
+  - name: librispeech-test-clean
+    spec: configs/hf/librispeech-hf-test-clean.yaml
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: librispeech-test-clean, time: "01:00:00"}
+
+  - name: librispeech-test-other
+    spec: configs/hf/librispeech-hf-test-other.yaml
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: librispeech-test-other, time: "01:00:00"}
+
+  # configs/shar/voxpopuli-test.yaml: 16 languages, full `test` split. en is
+  # scored with the English normalizer (its reference spells numbers out).
+  - name: voxpopuli-test
+    frozen_set: ${VOXPOPULI_SET}
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: voxpopuli-en, args: [-T, normalizer=english], time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-de, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-fr, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-es, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-it, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-pl, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-ro, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-hu, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-cs, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-nl, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-fi, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-hr, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-sk, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-sl, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-et, time: "01:00:00"}
+      - {task: asr, dataset_id: voxpopuli-lt, time: "01:00:00"}
+
+  # configs/shar/mls-test.yaml: the 8 MLS languages on the azeros tree, full
+  # `test` split. One slice per language so a model's `languages:` list can
+  # limit what it runs; the tags share `dataset_id: mls_sidon`.
+  - name: mls-test
+    frozen_set: ${MLS_SET}
+    needs_instruction: true
+    slices:
+      - {task: asr, lang: nl, time: "01:10:00"}
+      - {task: asr, lang: en, time: "01:10:00"}
+      - {task: asr, lang: fr, time: "01:10:00"}
+      - {task: asr, lang: de, time: "01:10:00"}
+      - {task: asr, lang: it, time: "01:10:00"}
+      - {task: asr, lang: pl, time: "01:10:00"}
+      - {task: asr, lang: pt, time: "01:10:00"}
+      - {task: asr, lang: es, time: "01:10:00"}
+
+  # configs/shar/fleurs24-asr-test-bocconi.yaml: the 24 EU locales present on
+  # this host (the spec's ru/uk probes are absent from the azeros tree). One
+  # slice per language, same reason as MLS.
+  - name: fleurs24-asr-test
+    frozen_set: ${FLEURS24_ASR_SET}
+    needs_instruction: true
+    slices:
+      - {task: asr, lang: bg, time: "01:00:00"}
+      - {task: asr, lang: cs, time: "01:00:00"}
+      - {task: asr, lang: da, time: "01:00:00"}
+      - {task: asr, lang: de, time: "01:00:00"}
+      - {task: asr, lang: el, time: "01:00:00"}
+      - {task: asr, lang: en, time: "01:00:00"}
+      - {task: asr, lang: es, time: "01:00:00"}
+      - {task: asr, lang: et, time: "01:00:00"}
+      - {task: asr, lang: fi, time: "01:00:00"}
+      - {task: asr, lang: fr, time: "01:00:00"}
+      - {task: asr, lang: ga, time: "01:00:00"}
+      - {task: asr, lang: hr, time: "01:00:00"}
+      - {task: asr, lang: hu, time: "01:00:00"}
+      - {task: asr, lang: it, time: "01:00:00"}
+      - {task: asr, lang: lt, time: "01:00:00"}
+      - {task: asr, lang: lv, time: "01:00:00"}
+      - {task: asr, lang: mt, time: "01:00:00"}
+      - {task: asr, lang: nl, time: "01:00:00"}
+      - {task: asr, lang: pl, time: "01:00:00"}
+      - {task: asr, lang: pt, time: "01:00:00"}
+      - {task: asr, lang: ro, time: "01:00:00"}
+      - {task: asr, lang: sk, time: "01:00:00"}
+      - {task: asr, lang: sl, time: "01:00:00"}
+      - {task: asr, lang: sv, time: "01:00:00"}
+
+  # --- ST -----------------------------------------------------------------
+  # configs/shar/fleurs24-st-xen-test.yaml: full FLEURS test audio, X->en,
+  # scored against the English transcription of the same sentence id.
+  # MetricX-24 hybrid XXL post-hoc, from the source transcript.
+  - name: fleurs24-st-xen-test
+    frozen_set: ${FLEURS24_ST_XEN_SET}
+    needs_instruction: true
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: st, dataset_id: fleurs-bg_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-cs_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-da_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-de_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-el_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-es_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-et_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-fi_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-fr_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-ga_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-hr_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-hu_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-it_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-lt_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-lv_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-mt_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-nl_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-pl_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-pt_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-ro_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-sk_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-sl_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-sv_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+
+  # configs/shar/fleurs24-st-enx-test.yaml: the same English test audio into
+  # each of the 23 targets. A target lacks some sentences; the difference is
+  # `dropped_no_reference` in the frozen set, expected here.
+  - name: fleurs24-st-enx-test
+    frozen_set: ${FLEURS24_ST_ENX_SET}
+    needs_instruction: true
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: st, dataset_id: fleurs-en_bg, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_cs, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_da, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_de, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_el, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_es, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_et, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_fi, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_fr, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_ga, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_hr, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_hu, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_it, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_lt, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_lv, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_mt, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_nl, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_pl, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_pt, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_ro, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_sk, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_sl, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_sv, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+
+  # configs/shar/st-eval-campaign-v1.yaml (frozen): CoVoST2 test, 21 X->en
+  # directions. The 15 en->X directions are a separate benchmark so a model
+  # that only translates into English can skip them wholesale.
+  - name: covost2-xen-test
+    frozen_set: ${COVOST2_SET}
+    needs_instruction: true
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: st, dataset_id: covost2-ca_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-cy_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-de_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-es_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-et_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-fa_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-fr_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-id_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-it_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-lv_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-mn_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-nl_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-pt_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-ru_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-sl_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-sv_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-ta_en, time: "04:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+
+  - name: covost2-enx-test
+    frozen_set: ${COVOST2_SET}
+    needs_instruction: true
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: st, dataset_id: covost2-en_ca, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_cy, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_de, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_et, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_fa, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_id, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_lv, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_mn, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_sl, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_sv, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: covost2-en_ta, time: "12:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+
+  # configs/shar/europarl-st-test.yaml (frozen): 72 directions among the 9
+  # languages, split by direction of travel so narrow language coverage is a
+  # benchmark-level skip. X->en (8), en->X (8), and the 56 among the 8
+  # non-English languages.
+  - name: europarl-st-xen-test
+    frozen_set: ${EUROPARL_ST_SET}
+    needs_instruction: true
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: st, dataset_id: europarl-st-fr_en, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-de_en, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-es_en, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-it_en, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pt_en, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pl_en, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-ro_en, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-nl_en, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+
+  - name: europarl-st-enx-test
+    frozen_set: ${EUROPARL_ST_SET}
+    needs_instruction: true
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: st, dataset_id: europarl-st-en_fr, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-en_de, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-en_es, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-en_it, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-en_pt, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-en_pl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-en_ro, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-en_nl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+
+  - name: europarl-st-multilingual-test
+    frozen_set: ${EUROPARL_ST_SET}
+    needs_instruction: true
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: st, dataset_id: europarl-st-fr_de, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-fr_es, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-fr_it, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-fr_pt, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-fr_pl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-fr_ro, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-fr_nl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-de_fr, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-de_es, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-de_it, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-de_pt, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-de_pl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-de_ro, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-de_nl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-es_fr, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-es_de, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-es_it, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-es_pt, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-es_pl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-es_ro, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-es_nl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-it_fr, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-it_de, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-it_es, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-it_pt, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-it_pl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-it_ro, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-it_nl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pt_fr, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pt_de, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pt_es, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pt_it, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pt_pl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pt_ro, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pt_nl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pl_fr, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pl_de, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pl_es, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pl_it, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pl_pt, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pl_ro, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-pl_nl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-ro_fr, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-ro_de, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-ro_es, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-ro_it, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-ro_pt, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-ro_pl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-ro_nl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-nl_fr, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-nl_de, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-nl_es, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-nl_it, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-nl_pt, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-nl_pl, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: europarl-st-nl_ro, time: "01:10:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+
+  # --- MCIF (read live) ---------------------------------------------------
+  # One benchmark per task kind: the same dataset_id can appear as ASR, ST and
+  # QA samples, so only separate benchmarks let a model skip one kind without
+  # the others (`skip` matches benchmark name or dataset_id, not task).
+  - name: mcif-asr
+    spec: configs/hf/mcif.yaml
+    slices:
+      - {task: chunked_asr, dataset_id: mcif-short-fixed-en, time: "01:00:00"}
+      - {task: chunked_asr, dataset_id: mcif-short-mixed-en, time: "01:00:00"}
+      # whole talks in one pass: batch 1, long wall clock
+      - {task: chunked_asr, dataset_id: mcif-long-fixed-en, args: [-M, batch_size=1, --max-tokens, "4096"], time: "08:00:00"}
+
+  - name: mcif-st
+    spec: configs/hf/mcif.yaml
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: chunked_st, dataset_id: mcif-short-fixed-de, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+      - {task: chunked_st, dataset_id: mcif-short-fixed-it, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+      - {task: chunked_st, dataset_id: mcif-short-fixed-zh, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+      - {task: chunked_st, dataset_id: mcif-short-mixed-de, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+      - {task: chunked_st, dataset_id: mcif-short-mixed-it, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+      - {task: chunked_st, dataset_id: mcif-short-mixed-zh, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+      - {task: chunked_st, dataset_id: mcif-long-fixed-de, args: [-M, batch_size=1, --max-tokens, "4096"], time: "08:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+      - {task: chunked_st, dataset_id: mcif-long-fixed-it, args: [-M, batch_size=1, --max-tokens, "4096"], time: "08:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+      - {task: chunked_st, dataset_id: mcif-long-fixed-zh, args: [-M, batch_size=1, --max-tokens, "4096"], time: "08:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}  # fmt: skip
+
+  # SFP = short fixed prompt: the QA subset of the short track (220 questions
+  # per language, English audio). Scored with MCIF's official BERTScore.
+  - name: mcif-sfp
+    spec: configs/hf/mcif.yaml
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: audio_chat, dataset_id: mcif-short-fixed-en, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_qa_scorer]}  # fmt: skip
+      - {task: audio_chat, dataset_id: mcif-short-fixed-de, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_qa_scorer]}  # fmt: skip
+      - {task: audio_chat, dataset_id: mcif-short-fixed-it, time: "01:00:00", post_scorers: [melteval/mcif_scoring.py@mcif_official_qa_scorer]}  # fmt: skip
+
+  # --- SQA / SLU ----------------------------------------------------------
+  # AIR-Bench Chat, speech subset only. Free-text answers, graded by Qwen3-Omni
+  # in text-only mode (melteval's rubric, not AIR-Bench's own judge protocol).
+  - name: air-bench-chat-speech
+    spec: configs/hf/air-bench.yaml
+    judge: melt/hf/qwen3_omni
+    slices:
+      - {task: audio_chat, dataset_id: air-bench-chat-speech, time: "01:00:00"}
+
+  # VoiceBench, judge-free subset only (the "partial" test set): the
+  # multiple-choice (MMSU, OpenBookQA) and BBH slices, which are scored
+  # programmatically. The judge-graded slices need a Qwen3-8B vLLM server and
+  # the IFEval slice its own client venv, neither present on this site.
+  # `-T dataset_id=` is required: without it every split is resolved.
+  - name: voicebench-programmatic
+    spec: configs/hf/voicebench.yaml
+    needs_instruction: true
+    slices:
+      - {task: voicebench_bbh, dataset_id: voicebench-bbh, time: "12:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-law, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-engineering, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-other, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-biology, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-business, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-economics, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-health, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-philosophy, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-psychology, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-history, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-chemistry, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-mmsu-physics, time: "01:00:00"}
+      - {task: voicebench_mcq, dataset_id: voicebench-openbookqa, time: "01:00:00"}

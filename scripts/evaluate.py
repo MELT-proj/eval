@@ -548,11 +548,14 @@ def start(job: Job, site: str | None, config: dict) -> str | None:
 
 
 def pack_settings(config: dict) -> dict | None:
-    """The config's ``pack:`` block, completed from the site; ``None`` when slices go one job each.
+    """The config's ``pack:`` block, completed from the environment; ``None`` when slices go one job each.
 
     ``gpus`` comes from the config or, failing that, ``$MELT_PACK_GPUS`` (the
-    site file sets it where nodes are whole); without either there are no
-    packs. ``pack: false`` turns them off whatever the site says.
+    site file sets it where nodes are whole); ``time`` and ``max_slices`` take
+    ``$MELT_PACK_TIME`` and ``$MELT_PACK_MAX_SLICES`` the same way, so a
+    short-slice run can be packed without editing the campaign config.
+    Without ``gpus`` there are no packs; ``pack: false`` turns them off
+    whatever the environment says.
     """
     raw = config.get("pack")
     if raw is False:
@@ -561,7 +564,11 @@ def pack_settings(config: dict) -> dict | None:
     gpus = int(raw.get("gpus") or os.environ.get("MELT_PACK_GPUS") or 0)
     if gpus < 1:
         return None
-    return {"gpus": gpus, "time": raw.get("time"), "max_slices": int(raw.get("max_slices") or 0)}
+    return {
+        "gpus": gpus,
+        "time": raw.get("time") or os.environ.get("MELT_PACK_TIME"),
+        "max_slices": int(raw.get("max_slices") or os.environ.get("MELT_PACK_MAX_SLICES") or 0),
+    }
 
 
 #: Arguments that only shape the task or the log, never the model inspect resolves.
@@ -951,6 +958,19 @@ def cmd_report(args, config) -> None:
     code, _ = run_command(command, {})
     if code:
         print("WARNING: the report could not be built (see above).")
+    # Keep the LaTeX snippets beside the CSV/Excel, for the campaign's own models
+    # only: a shared log folder can also hold another user's runs.
+    command = [sys.executable, "projects/baselines/latex_table.py",
+               "--log-root", str(logs), "--out", str(results)]  # fmt: skip
+    models = [model["name"] for model in config.get("models", [])]
+    if models:
+        command += ["--models", *models]
+    excluded = config.get("table_exclude", [])
+    if excluded:
+        command += ["--exclude", *excluded]
+    code, _ = run_command(command, {})
+    if code:
+        print("WARNING: the LaTeX table could not be built (see above).")
 
 
 def cmd_prefetch(args, config) -> None:
