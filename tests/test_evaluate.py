@@ -605,6 +605,39 @@ class TestReport:
         assert report._count_skipped("log.eval", other) is None
 
 
+class TestReportCommand:
+    """`report` also rewrites the LaTeX table, for the config's own models only."""
+
+    def _commands(self, tmp_path, monkeypatch, **config):
+        calls = []
+
+        def fake_run(command, env):
+            calls.append(command)
+            return 0, ""
+
+        monkeypatch.setattr(evaluate, "run_command", fake_run)
+        (tmp_path / "logs").mkdir()
+        evaluate.cmd_report(None, {"_output_dir": tmp_path, **config})
+        return calls
+
+    def _latex(self, calls):
+        return next(command for command in calls if command[1].endswith("latex_table.py"))
+
+    def test_the_campaigns_models_are_the_tables_columns(self, tmp_path, monkeypatch):
+        command = self._latex(self._commands(tmp_path, monkeypatch, models=[{"name": "a"}, {"name": "b"}]))
+        assert command[command.index("--models") :] == ["--models", "a", "b"]
+
+    def test_table_exclude_keeps_a_stopped_baseline_out_of_the_table(self, tmp_path, monkeypatch):
+        command = self._latex(
+            self._commands(tmp_path, monkeypatch, models=[{"name": "a"}, {"name": "b"}], table_exclude=["b"])
+        )
+        assert command[command.index("--exclude") :] == ["--exclude", "b"]
+
+    def test_a_config_without_table_exclude_passes_no_exclude(self, tmp_path, monkeypatch):
+        command = self._latex(self._commands(tmp_path, monkeypatch, models=[{"name": "a"}]))
+        assert "--exclude" not in command
+
+
 class TestWaitForRoom:
     """The QOS caps submitted jobs per user (Bocconi: 30); sbatch past it fails outright."""
 
@@ -654,6 +687,22 @@ class TestPacks:
         monkeypatch.setenv("MELT_PACK_GPUS", "0")
         assert evaluate.pack_settings({"pack": {}}) is None
         assert evaluate.pack_settings({"pack": {"gpus": 2}})["gpus"] == 2
+
+    def test_the_environment_sets_time_and_size_too(self, monkeypatch):
+        """One site, two runs: pack the short slices with a long ceiling, leave the long ones alone."""
+        monkeypatch.setenv("MELT_PACK_GPUS", "1")
+        monkeypatch.setenv("MELT_PACK_TIME", "12:00:00")
+        monkeypatch.setenv("MELT_PACK_MAX_SLICES", "20")
+        assert evaluate.pack_settings({}) == {"gpus": 1, "time": "12:00:00", "max_slices": 20}
+
+    def test_the_config_wins_over_the_environment(self, monkeypatch):
+        monkeypatch.setenv("MELT_PACK_GPUS", "1")
+        monkeypatch.setenv("MELT_PACK_TIME", "12:00:00")
+        monkeypatch.setenv("MELT_PACK_MAX_SLICES", "20")
+        assert evaluate.pack_settings({"pack": {"gpus": 2, "time": "24:00:00", "max_slices": 4}}) == {
+            "gpus": 2, "time": "24:00:00", "max_slices": 4,
+        }  # fmt: skip
+        assert evaluate.pack_settings({"pack": False}) is None
 
     def test_slices_that_would_load_a_different_model_go_in_different_packs(self, tmp_path):
         """inspect memoizes a model on -M and generation flags: mixing them would load two copies on one GPU."""

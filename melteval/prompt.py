@@ -488,14 +488,20 @@ def render_smurf_prompt(
 
 
 #: Copy of ``LANGUAGE_ISO_TO_NAME`` (training package, ``melt-proj``) for
-#: environments without it, limited to the codes the benchmarks use (EU-24 plus
-#: ru/uk), so ``{lang}`` renders the same name with or without melt-proj.
+#: environments without it, limited to the codes the benchmarks use: EU-24 plus
+#: ru/uk, and the CoVoST2 source/target languages that are outside the EU set
+#: (ar, ca, cy, fa, id, ja, mn, ta, tr, zh). ``{lang}`` renders the same name
+#: with or without melt-proj; where melt-proj has a code too, its name wins
+#: (:func:`_language_name`).
 SMURF_LANGUAGE_NAMES: dict[str, str] = {
     "bg": "Bulgarian", "cs": "Czech", "da": "Danish", "de": "German", "el": "Greek", "en": "English",
     "es": "Spanish", "et": "Estonian", "fi": "Finnish", "fr": "French", "ga": "Irish", "hr": "Croatian",
     "hu": "Hungarian", "it": "Italian", "lt": "Lithuanian", "lv": "Latvian", "mt": "Maltese", "nl": "Dutch",
     "pl": "Polish", "pt": "Portuguese", "ro": "Romanian", "ru": "Russian", "sk": "Slovak", "sl": "Slovenian",
     "sv": "Swedish", "uk": "Ukrainian",
+    # CoVoST2, beyond the EU-24 table.
+    "ar": "Arabic", "ca": "Catalan", "cy": "Welsh", "fa": "Persian", "id": "Indonesian",
+    "ja": "Japanese", "mn": "Mongolian", "ta": "Tamil", "tr": "Turkish", "zh": "Chinese",
 }  # fmt: skip
 
 

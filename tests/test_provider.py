@@ -1168,3 +1168,242 @@ class TestApertus:
         assert to_sample_rate(at_rate, 24000) is at_rate
         no_audio = _QwenRequest(audio=None)
         assert to_sample_rate(no_audio, 24000) is no_audio
+
+
+class _FakeVoxtralInputs(dict):
+    """What the Voxtral processor returns: a mapping that moves itself to a device and dtype."""
+
+    def to(self, device, dtype=None):
+        self.moved_to = (device, dtype)
+        return self
+
+
+class _FakeVoxtralProcessor:
+    """Records the requests and returns two prompt tokens per row."""
+
+    class feature_extractor:
+        sampling_rate = 16000
+
+    def __init__(self):
+        self.chat = None
+        self.transcription = None
+
+    def _inputs(self, rows):
+        import torch
+
+        return _FakeVoxtralInputs(input_ids=torch.zeros((rows, 2), dtype=torch.long))
+
+    def apply_chat_template(self, conversations, **kwargs):
+        self.chat = conversations
+        return self._inputs(len(conversations))
+
+    def apply_transcription_request(self, **kwargs):
+        self.transcription = kwargs
+        return self._inputs(len(kwargs["audio"]))
+
+    def batch_decode(self, tokens, skip_special_tokens=True):
+        return [f" row {int(row[0])} " for row in tokens]
+
+
+class _FakeVoxtralModel:
+    """Returns the prompt, then one new token that is the row index."""
+
+    dtype = "bf16"
+
+    def __init__(self):
+        self.kwargs = None
+
+    def generate(self, input_ids, **kwargs):
+        import torch
+
+        self.kwargs = kwargs
+        rows = torch.arange(input_ids.shape[0]).unsqueeze(1)
+        return torch.cat([input_ids, rows], dim=1)
+
+
+class TestVoxtral:
+    def test_the_router_names_it(self):
+        from melteval.providers.router import HF_MODELS
+        from melteval.providers.voxtral import VoxtralAPI
+
+        assert HF_MODELS["voxtral"] is VoxtralAPI
+        assert VoxtralAPI.repo == "mistralai/Voxtral-Mini-3B-2507"
+        assert VoxtralAPI.revision
+
+    @pytest.mark.parametrize(
+        ("text", "parsed"),
+        [
+            ("transcribe|en", (True, "en")),
+            ("  Transcribe|DE ", (True, "de")),
+            ("transcribe|", (True, None)),
+            ("Translate this audio into German.", (False, None)),
+            ("", (False, None)),
+        ],
+    )
+    def test_the_instruction_picks_the_request_kind(self, text, parsed):
+        from melteval.providers.voxtral import parse_instruction
+
+        assert parse_instruction(text) == parsed
+
+    def test_a_chat_turn_is_audio_then_text_with_no_system_message(self):
+        from melteval.providers.voxtral import chat_conversation
+
+        turn = chat_conversation("What is said?", "/tmp/a.wav")
+
+        assert [m["role"] for m in turn] == ["user"]
+        assert [c["type"] for c in turn[0]["content"]] == ["audio", "text"]
+        assert turn[0]["content"][1]["text"] == "What is said?"
+
+    def test_transcription_and_chat_requests_are_run_apart_and_returned_in_order(self):
+        pytest.importorskip("torch")
+        pytest.importorskip("soundfile")
+        import numpy as np
+
+        from melteval.providers.voxtral import VoxtralAPI
+
+        api = object.__new__(VoxtralAPI)
+        api.model, api.processor, api.device = _FakeVoxtralModel(), _FakeVoxtralProcessor(), "cpu"
+        api.model_id, api._logged_prompt = "mistralai/Voxtral-Mini-3B-2507", True
+        audio = np.zeros(16000, dtype=np.float32)
+        batch = [
+            _QwenRequest(text="transcribe|fr", audio=audio),
+            _QwenRequest(text="Translate to English.", audio=audio),
+            _QwenRequest(text="transcribe|", audio=audio),
+        ]
+
+        out = api._generate_batch(batch)
+
+        # Row i of each sub-batch decodes to "row i": the transcription pair is rows 0, 1 and the chat one is row 0.
+        assert out == ["row 0", "row 0", "row 1"]
+        sent = api.processor.transcription
+        assert sent["language"] == ["fr", None]
+        assert sent["model_id"] == "mistralai/Voxtral-Mini-3B-2507"
+        assert sent["format"] == ["wav", "wav"]
+        assert len(api.processor.chat) == 1
+        assert api.model.kwargs["do_sample"] is False
+        assert api.model.kwargs["max_new_tokens"] == 500
+
+    def test_a_task_max_tokens_wins_over_the_cards(self):
+        from melteval.providers.voxtral import _max_new_tokens
+
+        assert _max_new_tokens([_QwenRequest(config=GenerateConfig(max_tokens=64))]) == 64
+        assert _max_new_tokens([_QwenRequest()]) == 500
+
+    def test_a_chat_request_with_no_audio_is_refused_before_anything_runs(self):
+        from melteval.providers.voxtral import VoxtralAPI
+
+        api = object.__new__(VoxtralAPI)
+        api.processor = _FakeVoxtralProcessor()
+
+        with pytest.raises(ValueError, match="no audio"):
+            api._generate_batch([_QwenRequest(audio=None)])
+
+
+class _FakeAzerosModel:
+    audio_token_wrapped = "<audio><meta><|AUDIO|></meta><text><|AUDIO|></text></audio>"
+
+    def __init__(self):
+        self.calls = []
+
+    def generate(self, paths, messages, **kwargs):
+        import soundfile as sf
+
+        self.calls.append((list(paths), messages, kwargs, [sf.info(p).frames for p in paths]))
+        return [f" out {i} " for i in range(len(paths))]
+
+
+class TestAzeros:
+    def test_the_router_names_it(self):
+        from melteval.providers.azeros import AzerosAPI
+        from melteval.providers.router import HF_MODELS
+
+        assert HF_MODELS["azeros"] is AzerosAPI
+        assert AzerosAPI.repo == "AudenAI/azeros"
+        assert AzerosAPI.revision
+
+    def test_the_prompt_is_the_audio_placeholder_then_the_bare_instruction(self):
+        from melteval.providers.azeros import build_messages
+
+        assert build_messages("<|AUDIO|>", "Transcribe.") == [{"role": "user", "content": "<|AUDIO|> Transcribe."}]
+        assert build_messages("<|AUDIO|>", "") == [{"role": "user", "content": "<|AUDIO|>"}]
+
+    def test_a_batch_is_one_generate_call_with_a_wav_per_request_in_order(self):
+        pytest.importorskip("soundfile")
+        import numpy as np
+
+        from melteval.providers.azeros import _generate
+
+        model = _FakeAzerosModel()
+        batch = [
+            _QwenRequest(text="first", audio=np.zeros(8000, dtype=np.float32)),
+            _QwenRequest(text="second", audio=np.zeros(16000, dtype=np.float32)),
+        ]
+
+        out = _generate(model, batch)
+
+        assert out == ["out 0", "out 1"]
+        (paths, messages, kwargs, frames), = model.calls
+        assert frames == [8000, 16000]
+        assert [m[0]["content"].endswith(t) for m, t in zip(messages, ["first", "second"])] == [True, True]
+        assert kwargs == {"max_new_tokens": 256, "num_beams": 1, "do_sample": False}
+        assert not any(__import__("os").path.exists(p) for p in paths)
+
+    def test_a_request_without_audio_is_refused(self):
+        from melteval.providers.azeros import _generate
+
+        with pytest.raises(ValueError, match="no audio"):
+            _generate(_FakeAzerosModel(), [_QwenRequest(audio=None)])
+
+    def test_a_clip_past_the_window_fails_alone_and_the_bound_can_be_raised(self):
+        from melteval.providers.azeros import AzerosAPI
+
+        api = object.__new__(AzerosAPI)
+        api.max_audio_seconds = 50.0
+
+        assert api._reject(_QwenRequest(duration=50.0)) is None
+        assert "exceeds" in api._reject(_QwenRequest(duration=50.1))
+        api.max_audio_seconds = 90.0
+        assert api._reject(_QwenRequest(duration=60.0)) is None
+
+    def test_sampling_is_only_on_when_the_task_asks(self):
+        from melteval.providers.azeros import _decoding
+
+        assert _decoding(GenerateConfig(max_tokens=10))["do_sample"] is False
+        sampled = _decoding(GenerateConfig(temperature=0.7, top_p=0.9))
+        assert sampled["do_sample"] is True and sampled["temperature"] == 0.7 and sampled["top_p"] == 0.9
+
+    def test_without_auden_the_error_says_where_to_get_it(self):
+        from melteval.providers.azeros import import_model_class
+
+        with pytest.raises(ImportError, match="examples/azeros"):
+            import_model_class(None)
+
+    def test_the_auden_directory_is_put_on_the_path_and_its_class_returned(self, tmp_path, monkeypatch):
+        import sys
+
+        from melteval.providers.azeros import import_model_class
+
+        (tmp_path / "model.py").write_text("class AzerosModel:\n    marker = 'auden'\n")
+        monkeypatch.setattr(sys, "path", list(sys.path))
+        for name in ("model", "model_config", "utils"):
+            monkeypatch.delitem(sys.modules, name, raising=False)
+
+        cls = import_model_class(str(tmp_path))
+
+        assert cls.marker == "auden"
+        assert sys.path[0] == str(tmp_path.resolve())
+        sys.modules.pop("model", None)
+
+    def test_a_module_named_model_from_elsewhere_is_not_mistaken_for_auden(self, tmp_path, monkeypatch):
+        import sys
+        import types
+
+        from melteval.providers.azeros import import_model_class
+
+        (tmp_path / "model.py").write_text("class AzerosModel: pass\n")
+        other = types.ModuleType("model")
+        other.__file__ = "/elsewhere/model.py"
+        monkeypatch.setitem(sys.modules, "model", other)
+
+        with pytest.raises(ImportError, match="already imported"):
+            import_model_class(str(tmp_path))

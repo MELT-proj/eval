@@ -44,6 +44,16 @@ class Gemma4API(HFSpeechChatAPI):
     repo = "google/gemma-4-E4B-it"
     revision = "ee0ef6023621cff504d758262d4e04895a5af4a2"
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Load the model with eager attention by default.
+
+        Gemma 4's audio tower does not implement ``scaled_dot_product_attention``
+        and transformers refuses to build it under the shared loader's default
+        ``sdpa``. ``-M attn_implementation=...`` still overrides this.
+        """
+        kwargs.setdefault("attn_implementation", "eager")
+        super().__init__(*args, **kwargs)
+
     def _load_classes(self) -> tuple[Any, Any]:
         """Gemma 4's model and processor classes."""
         from transformers import AutoModelForMultimodalLM, AutoProcessor

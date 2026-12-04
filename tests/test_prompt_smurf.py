@@ -388,6 +388,8 @@ class TestModelFamily:
             ("melt//abs/ckpt", "melt"),
             ("melt/relative/ckpt", "melt"),
             ("melt/hf/qwen2_audio", "hf"),
+            ("melt/hf/voxtral", "hf"),
+            ("melt/hf/azeros", "hf"),
             ("melt/vllm/some/model", "vllm"),
             ("smurf//abs/model.ckpt", "smurf"),
             ("mockllm/model", None),
@@ -404,6 +406,8 @@ class TestModelFamily:
         [
             ("melt/hf/whisper", True),
             ("melt/hf/qwen2_audio", False),
+            ("melt/hf/voxtral", False),
+            ("melt/hf/azeros", False),
             ("melt//abs/ckpt", False),
             ("mockllm/model", False),
         ],

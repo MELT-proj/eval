@@ -1,6 +1,6 @@
 # Baseline providers
 
-Baselines are reference points next to MELT and SMURF: off-the-shelf models loaded through `transformers` (Qwen2-Audio, Qwen3-Omni, Whisper, Apertus-1.5, Cohere Transcribe) and DeSTA2.5-Audio, which comes from its own package.
+Baselines are reference points next to MELT and SMURF: off-the-shelf models loaded through `transformers` (Qwen2-Audio, Qwen3-Omni, Whisper, Apertus-1.5, Cohere Transcribe, Voxtral Mini) and DeSTA2.5-Audio and AZeroS, which come from their own packages.
 
 Each is a thin subclass of `melteval/providers/hf.py`, which owns what they share. A subclass says which classes to load, how long a clip the model takes in one piece, and how its `generate()` takes arguments and returns output. Whisper and DeSTA2.5 override the batch step.
 
@@ -12,6 +12,8 @@ Each is a thin subclass of `melteval/providers/hf.py`, which owns what they shar
 | Cohere Transcribe (2B)        | `melt/hf/cohere_transcribe` | `d552dadc2922ba6f6c1f994f8db904d52dcaf942` | no limit (chunked)   |
 | DeSTA2.5-Audio (Llama-3.1-8B) | `melt/hf/desta25`           | `1427f8725d35a0c9da0c7c54b1ffcc157a5948af` | 30 s                 |
 | Apertus-v1.5-8B               | `melt/hf/apertus`           | `1519de0ae7f3d114879291810a58259966f64c99` | no fixed limit       |
+| Voxtral Mini 3B               | `melt/hf/voxtral`           | `3060fe34b35ba5d44202ce9ff3c097642914f8f3` | no limit (30 s windows) |
+| AZeroS (Qwen2.5-7B)           | `melt/hf/azeros`            | `e9392d32639e7079cb0e24f7373207ee658a8baf` | 50 s (the authors' evaluation) |
 
 All run with `-T prompt_style=hf` (the launcher and `run_eval.sbatch` set it). The revision is set on the class (`repo`, `revision` in `melteval/providers/qwen*.py`) and loaded from the HF cache, offline too once downloaded (`scripts/evaluate.py prefetch`, or `huggingface-cli download <repo> --revision <sha>`). `-M revision=<sha>` loads another commit; `-M path=<dir>` loads a local checkpoint of the same architecture.
 
@@ -201,3 +203,53 @@ The fork commit is the one the model card pins. The model card installs `transfo
 - **Float32 audio tower.** The model card says not to recast the model: it loads with `dtype=auto` and the audio features are not cast to the model dtype (`cast_audio_features = False`).
 - **The chat template is the model's**, system turn included ("You are Apertus 1.5 Omni..."); the instruction stays bare, like for the Qwen models.
 - **Languages.** The model card lists none for audio input, so no language is excluded here: a language it handles badly shows as a low score, not as a skipped slice.
+
+## Voxtral Mini 3B (Voxtral-Mini-3B-2507)
+
+```bash
+infra/runners/submit_eval.sh <site> melt/hf/voxtral <frozen-set-or-spec.yaml> \
+  -T task_filter=asr -T instruction='"transcribe|{lang_code}"' -M batch_size=8
+```
+
+[mistralai/Voxtral-Mini-3B-2507](https://huggingface.co/mistralai/Voxtral-Mini-3B-2507) (Apache-2.0), `VoxtralForConditionalGeneration` in `transformers>=4.54`; the `.venv-melt` stack (5.x) works. Its processor tokenizes through `mistral-common`, which no venv carries yet:
+
+```bash
+VIRTUAL_ENV=$PWD/.venv-melt uv pip install "mistral-common[audio]>=1.8.1"
+huggingface-cli download mistralai/Voxtral-Mini-3B-2507 --revision 3060fe34b35ba5d44202ce9ff3c097642914f8f3
+```
+
+The repo also holds a `consolidated.safetensors` for vLLM that `transformers` does not use; `--include "model-*" "*.json" "tekken.json"` skips 9 GB.
+
+- **Transcription runs the authors' way.** The card transcribes with a dedicated request (`processor.apply_transcription_request`), not a chat prompt, so an instruction of the form `transcribe|<lang>` selects it (`transcribe|` alone leaves the language to the model, the card's default). Any other instruction is a chat prompt: audio first, then the text, no system turn (the card: not supported). The campaign sets `asr: "transcribe|{lang_code}"` and `instruction_override: true`, so MCIF's own ASR prompt does not replace it.
+- **Languages.** English, Spanish, French, Portuguese, Hindi, German, Dutch, Italian: the campaign entry lists them in `languages`, and every other language is skipped rather than sent with a code the model does not claim.
+- **Translation has no native request.** It is a chat prompt ("Translate this {src_lang} audio into {tgt_lang}."); the card shows none, so the wording is ours.
+- **Long audio** is padded to 30 s multiples and split inside the processor (the card: up to 30 min of transcription), so there is no window check and MCIF `long` is not skipped.
+- **`max_new_tokens`** is the card's 500 unless the task sets one. bf16, ~9.5 GB.
+- The chat path writes one temporary WAV per request under `$TMPDIR`: the processor reads audio from a path, not an array.
+
+## AZeroS (AudenAI/azeros)
+
+```bash
+inspect eval melteval/tasks.py@asr --model melt/hf/azeros -T frozen_set=... \
+  -T prompt_style=hf -T instruction='"Transcribe this audio."' -M batch_size=8 -M auden_dir=$HOME/repos/Auden/examples/azeros
+```
+
+[AudenAI/azeros](https://huggingface.co/AudenAI/azeros) (Apache-2.0): a Qwen2.5-7B-Instruct behind two Zipformer encoders (speech and paralinguistic), only the projectors trained. The Hub repo is not self-contained: `pretrained.pt` (a pickle, which is why the revision is pinned) plus `llm/`, `speech_encoder/` and `paraling_encoder/` subfolders. The class that assembles them is in [AudenAI/Auden](https://github.com/AudenAI/Auden) (`examples/azeros`), so it needs **its own venv**; the entry (`venv: ${AZEROS_VENV_PATH}`) is skipped when that venv does not exist.
+
+```bash
+uv venv --python 3.12 ~/repos/eval/.venv-azeros
+VIRTUAL_ENV=~/repos/eval/.venv-azeros uv pip install -e ".[hf,metrics]" soundfile
+git clone https://github.com/AudenAI/Auden.git ~/repos/Auden && git -C ~/repos/Auden checkout 2f78687c446a946ff09e2ffd4335125b82baec32
+VIRTUAL_ENV=~/repos/eval/.venv-azeros uv pip install -e ~/repos/Auden
+huggingface-cli download AudenAI/azeros --revision e9392d32639e7079cb0e24f7373207ee658a8baf
+```
+
+`AUDEN_AZEROS_DIR` (set in `infra/sites/bocconi.sh`) or `-M auden_dir=` names `Auden/examples/azeros`. Auden's zipformer feature path may need `kaldifeat` and `k2`, which its `requirements.txt` does not list; the first smoke run says.
+
+- **Not what the quick start says.** The card imports `AZerosModel`; the class is `AzerosModel`. Its `model.py` does bare imports (`model_config`, `utils`), so the provider puts that directory on `sys.path` and refuses to run if another `model`/`utils` module is already loaded.
+- **The revision pins the whole repo.** `AzerosModel.from_pretrained` takes no `revision=`, so the provider resolves the commit with `snapshot_download` and hands it the local directory.
+- **Audio is a 16 kHz WAV path** (one temporary file per request under `$TMPDIR`); the prompt is the model's audio placeholder, then the bare instruction, inside its own ChatML template.
+- **No instruction-following guarantee.** It was tuned without instructions (SIFT), and the card has no transcription or translation prompt, so those in the campaign are OURS (TODO). For AIR-Bench multiple choice the card adds "Please make your choice among A/B/C/D and do not output other texts." (the entry's `mcq_instruction`).
+- **Clip length.** The card states no limit; Auden's evaluation script keeps clips to 1-50 s, so a longer one fails alone (`-M max_audio_seconds=...` moves the bound).
+- **Languages.** The card lists none; none is excluded here.
+- fp16 LLM, ~16.7 GB on disk.
