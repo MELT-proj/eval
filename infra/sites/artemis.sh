@@ -25,6 +25,11 @@ export METRICS_VENV_PATH="${METRICS_VENV_PATH:-/mnt/scratch-artemis/giuseppe/ven
 # limited, and venvs/eval-logs/frozen-sets are exactly the kind of large,
 # frequently-changing files that don't belong there.
 export HF_HOME="${HF_HOME:-/mnt/scratch-artemis/giuseppe/melt-data/hf_cache}"
+# `datasets` ignores HF_HOME for these two: they default to $HOME/.cache, which
+# on some GPU nodes is not writable and is never where the cache was warmed.
+# Keep them on scratch, next to the rest of the Hub cache.
+export HF_MODULES_CACHE="${HF_MODULES_CACHE:-$HF_HOME/modules}"
+export HF_DATASETS_CACHE="${HF_DATASETS_CACHE:-$HF_HOME/datasets}"
 export OUTPUT_DIR="${OUTPUT_DIR:-/mnt/scratch-artemis/giuseppe/melt-data/eval-logs}"
 # Where scripts/evaluate.py puts each campaign (configs/eval/*.yaml: output_dir).
 export EVAL_ROOT="${EVAL_ROOT:-/mnt/scratch-artemis/giuseppe/melt-data/eval-runs}"
