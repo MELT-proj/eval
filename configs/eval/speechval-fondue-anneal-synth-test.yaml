@@ -55,6 +55,6 @@ skip:
   - air-bench-chat-speech
 
 pack:
-  time: "03:00:00"
-  max_slices: 48
+  time: "12:00:00"
+  max_slices: 64
   gpus: 1
