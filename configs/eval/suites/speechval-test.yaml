@@ -21,18 +21,19 @@
 # suite runs, or the two ru/uk slices match no sample and their jobs die at dataset build.
 
 benchmarks:
-  # configs/hf/librispeech-hf-test-{clean,other}.yaml (v1's own choice for the test split). The HF cache
-  # must be pulled from a login shell first -- compute nodes run HF_HUB_OFFLINE=1; README.md,
-  # "Evaluating a HuggingFace benchmark".
+  # LibriSpeech `test` as a frozen set (configs/shar/librispeech-test.yaml), from
+  # the Lhotse tree: the HF `spec` makes `datasets` prepare every split of both
+  # configs (~60 GB) and, offline, needs the Hub metadata/arrow cache warmed per
+  # config first. Same audio and transcripts as the HF spec (2620 + 2939).
   - name: librispeech-test-clean
-    spec: configs/hf/librispeech-hf-test-clean.yaml
+    frozen_set: ${LIBRISPEECH_TEST_SET}
     needs_instruction: true
     slices:
       # `time`: SLURM wall clock; Qwen3-Omni needs ~1h15 here, past the 1h10 default cap.
       - {task: asr, dataset_id: librispeech-test-clean, time: "02:00:00"}
 
   - name: librispeech-test-other
-    spec: configs/hf/librispeech-hf-test-other.yaml
+    frozen_set: ${LIBRISPEECH_TEST_SET}
     needs_instruction: true
     slices:
       - {task: asr, dataset_id: librispeech-test-other, time: "02:00:00"}

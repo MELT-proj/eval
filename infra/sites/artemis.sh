@@ -71,6 +71,9 @@ unset _speechval_dev
 # two FLEURS ST/ASR test sets were copied from melteval-verify where that tree already
 # had them (specs verified equal). Europarl lives next to its dev twin.
 _speechval_test="${SPEECHVAL_TEST_ROOT:-/mnt/scratch-artemis/giuseppe/frozen/speechval-test}"
+if [[ -d "$_speechval_test/librispeech-test" ]]; then
+    export LIBRISPEECH_TEST_SET="${LIBRISPEECH_TEST_SET:-$_speechval_test/librispeech-test}"
+fi
 if [[ -d "$_speechval_test/voxpopuli-test" ]]; then
     export VOXPOPULI_SET="${VOXPOPULI_SET:-$_speechval_test/voxpopuli-test}"
 fi
