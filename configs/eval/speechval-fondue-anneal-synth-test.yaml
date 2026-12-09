@@ -56,5 +56,5 @@ skip:
 
 pack:
   time: "03:00:00"
-  max_slices: 200
+  max_slices: 48
   gpus: 1
