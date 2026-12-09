@@ -1,0 +1,60 @@
+# Fondue anneal, first family ("synth"), last checkpoint (67000), evaluated on the
+# speechval TEST suite (configs/eval/suites/speechval-test.yaml).
+#
+# Scope: everything in the test suite except `mcif-sfp` and `air-bench-chat-speech`.
+# Both are chat tasks: MCIF's SQA row needs its own BERTScore pipeline and AIR-Bench
+# its Qwen3-Omni judge, and neither says anything about this checkpoint's ASR/ST.
+# `mcif-chunked-asr` and `mcif-chunked-st` ARE included (long-form ASR/ST, MCIF's
+# official scorers), as are the FALAR, MLS and FLEURS-ASR test rows.
+#
+# Step N of the synth family is a different model from step N of the no-synth
+# family: the entry name keeps the family prefix, never pool the two.
+#
+# The checkpoint is an HF-format MELT directory saved without the processor and
+# without a training_config.yaml beside it, so both come from the run output:
+#   processor:         /mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/processor
+#   training_config:   /mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/training_config.yaml
+# melt_prompt reads the format from there (chatml, chat template applied), which
+# is what the run trained with; never infer it.
+#
+# Frozen sets are the speechval-test ones (infra/sites/artemis.sh exports the
+# env names when the sets exist):
+#   ${VOXPOPULI_SET} ${MLS_TEST_SET} ${FLEURS24_ASR_SET} ${FALAR_TEST_SET}
+#   ${FLEURS24_ST_XEN_SET} ${FLEURS24_ST_ENX_SET} ${COVOST2_SET} ${EUROPARL_ST_TEST_SET}
+# `librispeech-test-*`, `mcif-*` and `air-bench-*` are HF specs read from the
+# site's cache; compute nodes run HF_HUB_OFFLINE=1.
+#
+#   python scripts/evaluate.py plan configs/eval/speechval-fondue-anneal-synth-test.yaml --site artemis
+#   python scripts/evaluate.py run  configs/eval/speechval-fondue-anneal-synth-test.yaml --site artemis --wait
+#   python scripts/evaluate.py score configs/eval/speechval-fondue-anneal-synth-test.yaml --site artemis --wait
+
+name: speechval-fondue-anneal-synth-test
+output_dir: ${EVAL_ROOT}/speechval-fondue-anneal-synth-test
+
+models:
+  - name: fondue-anneal-synth-step-67000
+    model: melt//mnt/scratch-nyx/giuseppe/fondue-anneal-keep/checkpoint-67000
+    # MoE audio adapter: needs the `main` training checkout, layered over the
+    # melteval venv by this shim (the installed melt is older and rejects `moe`).
+    venv: /mnt/scratch-artemis/giuseppe/melt-data/pyextras/melt-main/activate
+    args: &fondue_args
+      - -M
+      - batch_size=8
+      - -M
+      - processor=/mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/processor
+      - -T
+      - format_config=/mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/eval_format.yaml
+      - -T
+      - tokenizer=/mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/processor
+
+benchmarks: configs/eval/suites/speechval-test.yaml
+
+# Chat tasks only: SQA (MCIF's own BERTScore pipeline) and AIR-Bench (judge model).
+skip:
+  - mcif-sfp
+  - air-bench-chat-speech
+
+pack:
+  time: "03:00:00"
+  max_slices: 200
+  gpus: 1

@@ -13,7 +13,8 @@
 # Frozen-set env names match the repo's existing exports for these artifacts, so one export serves
 # every suite that reads them: `VOXPOPULI_SET`, `FLEURS24_ASR_SET`, `FLEURS24_ST_ENX_SET` and
 # `COVOST2_SET` as `suites/v1.yaml` uses them, `EUROPARL_ST_TEST_SET` as docs/jupiter-continuous-eval.md
-# documents it, and `MLS_TEST_SET` is new (configs/shar/mls-test.yaml, frozen for this suite).
+# documents it, `MLS_TEST_SET` is new (configs/shar/mls-test.yaml, frozen for this suite), and
+# `FALAR_TEST_SET` (configs/shar/falar-test.yaml, Portuguese parliament test).
 # Exception -- FLEURS24_ST_XEN_SET: this suite uses the X->en set with all 25 test ids (23 EU
 # locales + the ru/uk probes), while v1's set was frozen from the 23-source version of the same
 # spec. Re-freeze it from the current 25-source configs/shar/fleurs24-st-xen-test.yaml before this
@@ -83,6 +84,15 @@ benchmarks:
     needs_instruction: true
     slices:
       - {task: asr}
+
+  # FALAR Portuguese parliamentary speech, test split (configs/shar/falar-test.yaml):
+  # 16,376 cuts / 100.6 h, one slice, punctuated `supervisions[0].text`,
+  # language-agnostic `basic` normalizer.
+  - name: falar-test
+    frozen_set: ${FALAR_TEST_SET}
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: falar-pt}
 
   # configs/hf/mcif.yaml, read live. ASR exists for target `en` only.
   - name: mcif-chunked-asr

@@ -1,0 +1,24 @@
+# FALAR Portuguese test set: the `test` split of the Portuguese parliamentary
+# speech corpus, from the SMURF Shar tree
+# (${LOCAL_DATASETS_DIR}/falar/pt/test, indexed).
+#
+# One language only (pt), so one slice: `falar-pt`. References are the
+# punctuated/cased `supervisions[0].text` (default field, `text_field: text`
+# like LibriSpeech); `custom.transcription` is the same text normalised, kept
+# for callers that want a lowercase variant. The ASR scorer's default `basic`
+# normalizer (language-agnostic) is the right one here -- no English override.
+#
+# Size: 16,376 cuts, 100.6 h, mean 22.1 s.
+#
+# Freezing (CPU only):
+#   export LOCAL_DATASETS_DIR=/mnt/scratch-nyx/giuseppe/melt/melt-data/shar
+#   PYTHONPATH=. melteval freeze configs/shar/falar-test.yaml -o <frozen>/falar-test
+#   export FALAR_TEST_SET=<frozen>/falar-test
+name: falar-test
+seed: 0
+
+input_cfg:
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/falar/pt/test
+    text_field: text
+    tags: {task: asr, lang: pt, dataset_id: falar-pt}

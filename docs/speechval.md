@@ -115,6 +115,53 @@ looking in `$SPEECHVAL_DEV_FROZEN_ROOT`, then the shared data1 tree, then
 `${PROJECT}/${USER}/frozen-dev`; on a site without them the suite's slice fails
 at plan time rather than reading someone else's audio.
 
+### speechval-test frozen sets (artemis, 2026-12-09)
+
+The test suite (`configs/eval/suites/speechval-test.yaml`) needs sets of its own.
+They live in `/mnt/scratch-artemis/giuseppe/frozen/speechval-test/`, except
+Europarl, which stays next to its dev twin. `infra/sites/artemis.sh` exports them
+guarded, exactly like the dev block.
+
+| env var | set | sources | samples | hours |
+|---|---|---|---|---|
+| `VOXPOPULI_SET` | `voxpopuli-test` | 16 | 16,529 | 46.9 |
+| `MLS_TEST_SET` | `mls-test` | 8 | 17,702 | 73.8 |
+| `FLEURS24_ASR_SET` | `fleurs24-asr-test` | 26 | 20,988 | 68.2 |
+| `FALAR_TEST_SET` | `falar-test` | 1 (pt) | 16,376 | 100.6 |
+| `FLEURS24_ST_XEN_SET` | `fleurs24-st-xen-test` | 25 (incl. ru/uk) | 20,341 | 66.4 |
+| `FLEURS24_ST_ENX_SET` | `fleurs24-st-enx-test` | 23 | 14,457 | 39.5 |
+| `COVOST2_SET` | `covost2-test` | 36 | 329,103 | 520.7 |
+| `EUROPARL_ST_TEST_SET` | `europarl-st-test` | 72 | 88,227 | 230.8 |
+
+LibriSpeech test is an HF spec (`librispeech-test-{clean,other}`), not a frozen
+set; MCIF and AIR-Bench are HF specs too. Together with those, the test suite is
+~524k speech samples / ~1,150 h of audio (CoVoST2 alone is half of it) —
+roughly 4x the dev suite.
+
+How they were built:
+
+* `fleurs24-asr-test` and `fleurs24-st-xen-test` were **copied** from
+  `/mnt/scratch-nyx/giuseppe/melteval-verify/` after checking their embedded
+  `spec` equals the current YAML (the X->en one already has the 25 sources,
+  including the ru/uk probes).
+* VoxPopuli, MLS, FLEURS en->X, CoVoST2 and FALAR were frozen on artemis from
+  the nyx Shar tree. Note VoxPopuli's spec reads `${AZEROS_INDEXED_DIR}`, so on
+  nyx/artemis freeze it with `AZEROS_INDEXED_DIR=/mnt/scratch-nyx/giuseppe/melt/melt-data/shar`
+  (not `LOCAL_DATASETS_DIR`); the freezer drops empty-text cuts (16,991 -> 16,529).
+* FALAR is `configs/shar/falar-test.yaml`: Portuguese parliamentary speech,
+  16,376 cuts / 100.6 h, punctuated `supervisions[0].text`, `basic` normalizer.
+
+```bash
+export LOCAL_DATASETS_DIR=/mnt/scratch-nyx/giuseppe/melt/melt-data/shar
+F=/mnt/scratch-artemis/giuseppe/frozen/speechval-test
+PYTHONPATH=. melteval freeze configs/shar/mls-test.yaml             -o $F/mls-test
+PYTHONPATH=. melteval freeze configs/shar/fleurs24-st-enx-test.yaml -o $F/fleurs24-st-enx-test
+PYTHONPATH=. melteval freeze configs/shar/falar-test.yaml           -o $F/falar-test
+PYTHONPATH=. melteval freeze configs/shar/st-eval-campaign-v1.yaml  -o $F/covost2-test
+AZEROS_INDEXED_DIR=$LOCAL_DATASETS_DIR \
+  PYTHONPATH=. melteval freeze configs/shar/voxpopuli-test.yaml     -o $F/voxpopuli-test
+```
+
 **LibriSpeech on jupiter.** The HF `spec` is not usable there (see above) and
 the site has no LibriSpeech Shar tree. Copy just the validation shards, with
 their `.idx` files, into the per-user Shar root and freeze with the same spec

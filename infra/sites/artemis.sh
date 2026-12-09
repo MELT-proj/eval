@@ -60,6 +60,38 @@ if [[ -d /mnt/scratch-artemis/giuseppe/frozen/speechval/europarl-st-dev ]]; then
 fi
 unset _speechval_dev
 
+# --- speechval-test frozen sets (docs/speechval.md, configs/eval/suites/speechval-test.yaml) ---
+# Same guarded pattern: a suite slice fails at plan time on an unset variable rather
+# than reading somebody else's audio. Frozen on artemis from the nyx Shar tree; the
+# two FLEURS ST/ASR test sets were copied from melteval-verify where that tree already
+# had them (specs verified equal). Europarl lives next to its dev twin.
+_speechval_test="${SPEECHVAL_TEST_ROOT:-/mnt/scratch-artemis/giuseppe/frozen/speechval-test}"
+if [[ -d "$_speechval_test/voxpopuli-test" ]]; then
+    export VOXPOPULI_SET="${VOXPOPULI_SET:-$_speechval_test/voxpopuli-test}"
+fi
+if [[ -d "$_speechval_test/mls-test" ]]; then
+    export MLS_TEST_SET="${MLS_TEST_SET:-$_speechval_test/mls-test}"
+fi
+if [[ -d "$_speechval_test/fleurs24-asr-test" ]]; then
+    export FLEURS24_ASR_SET="${FLEURS24_ASR_SET:-$_speechval_test/fleurs24-asr-test}"
+fi
+if [[ -d "$_speechval_test/falar-test" ]]; then
+    export FALAR_TEST_SET="${FALAR_TEST_SET:-$_speechval_test/falar-test}"
+fi
+if [[ -d "$_speechval_test/fleurs24-st-xen-test" ]]; then
+    export FLEURS24_ST_XEN_SET="${FLEURS24_ST_XEN_SET:-$_speechval_test/fleurs24-st-xen-test}"
+fi
+if [[ -d "$_speechval_test/fleurs24-st-enx-test" ]]; then
+    export FLEURS24_ST_ENX_SET="${FLEURS24_ST_ENX_SET:-$_speechval_test/fleurs24-st-enx-test}"
+fi
+if [[ -d "$_speechval_test/covost2-test" ]]; then
+    export COVOST2_SET="${COVOST2_SET:-$_speechval_test/covost2-test}"
+fi
+if [[ -d /mnt/scratch-artemis/giuseppe/frozen/speechval/europarl-st-test ]]; then
+    export EUROPARL_ST_TEST_SET="${EUROPARL_ST_TEST_SET:-/mnt/scratch-artemis/giuseppe/frozen/speechval/europarl-st-test}"
+fi
+unset _speechval_test
+
 # Where inspect_ai keeps its own state (traces, view assets). It defaults to
 # $HOME/.local/share, which is /mnt/home here -- churn on a GlusterFS-synced
 # quota, and on some of this site's GPU nodes not even writable: a job there
