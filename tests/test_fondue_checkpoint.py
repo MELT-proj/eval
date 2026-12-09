@@ -76,14 +76,15 @@ def campaign(tmp_path):
     return {"config": config, "root": root, "before": config.read_text()}
 
 
-def run_script(campaign, *args, check=True):
-    env = {
+def run_script(campaign, *args, check=True, env=None):
+    full_env = {
         "PATH": "/usr/bin:/bin",
         "MELT_FONDUE_CONFIG": str(campaign["config"]),
         "MELT_FONDUE_CKPT_ROOT": str(campaign["root"]),
     }
+    full_env.update(env or {})
     return subprocess.run(
-        ["bash", str(SCRIPT), *args], capture_output=True, text=True, env=env, check=check
+        ["bash", str(SCRIPT), *args], capture_output=True, text=True, env=full_env, check=check
     )
 
 
@@ -98,6 +99,14 @@ def test_config_only_adds_the_checkpoint_once(campaign):
     assert "33000" in first.stdout
 
     run_script(campaign, "33000", "--config-only")
+    assert campaign["config"].read_text().count("- name: fondue-step-33000") == 1
+
+
+def test_unchanged_entry_is_not_rewritten(campaign):
+    """A second identical edit writes nothing: concurrent lanes stay race-free."""
+    run_script(campaign, "33000", "--config-only")
+    second = run_script(campaign, "33000", "--config-only")
+    assert "already up to date" in second.stdout
     assert campaign["config"].read_text().count("- name: fondue-step-33000") == 1
 
 
@@ -167,6 +176,7 @@ def test_config_only_handles_a_generated_config(tmp_path):
     )
     doc = yaml.safe_load(config.read_text())  # the edit must leave valid YAML
     assert [m["name"] for m in doc["models"]] == ["fondue-step-32000", "fondue-step-45000"]
+    assert list(tmp_path.glob("*.tmp")) == []  # the atomic rewrite leaves no litter
     added = doc["models"][1]
     assert added["model"] == "melt/" + str(root / "checkpoint-45000")
     assert added["venv"] == "/venvs/melt-main/activate"
@@ -208,6 +218,20 @@ def test_config_only_repairs_a_broken_entry(tmp_path):
     assert doc["models"][-1]["args"] == ["-M", "batch_size=8"]
 
 
+def test_model_prefix_renames_the_entry(campaign):
+    """MELT_MODEL_PREFIX is the family name: two anneal families never collide."""
+    run_script(campaign, "33000", "--config-only", env={"MELT_MODEL_PREFIX": "anneal-synth"})
+    text = campaign["config"].read_text()
+    assert "- name: anneal-synth-step-33000" in text
+    assert "- name: fondue-step-33000" not in text
+    assert "checkpoint-33000" in text
+
+
+def test_model_prefix_defaults_to_fondue(campaign):
+    run_script(campaign, "33000", "--config-only")
+    assert "- name: fondue-step-33000" in campaign["config"].read_text()
+
+
 #: A stand-in for ssh: records the remote command and answers `evaluate.py
 #: status` from a script of canned outputs, one line per call.
 STUB_SSH = """\
@@ -225,7 +249,7 @@ exit 0
 """
 
 
-def scheduling_run(tmp_path, status_lines, rounds="3"):
+def scheduling_run(tmp_path, status_lines, rounds="3", env=None):
     """Run the script end to end against the ssh stub; return (result, invocations)."""
     stub = tmp_path / "bin"
     stub.mkdir()
@@ -233,7 +257,7 @@ def scheduling_run(tmp_path, status_lines, rounds="3"):
     (stub / "ssh").chmod(0o755)
     status = tmp_path / "status.txt"
     status.write_text("\n".join(status_lines) + "\n")
-    env = {
+    full_env = {
         "PATH": f"{stub}:/usr/bin:/bin",
         "MELT_FONDUE_CONFIG": str(tmp_path / "config.yaml"),
         "MELT_FONDUE_CKPT_ROOT": str(tmp_path / "fondue-keep"),
@@ -242,8 +266,9 @@ def scheduling_run(tmp_path, status_lines, rounds="3"):
         "STATUS_SCRIPT": str(status),
         "MELT_ROUNDS": rounds,
     }
+    full_env.update(env or {})
     result = subprocess.run(
-        ["bash", str(SCRIPT), "33000"], capture_output=True, text=True, env=env, check=False
+        ["bash", str(SCRIPT), "33000"], capture_output=True, text=True, env=full_env, check=False
     )
     log = (tmp_path / "ssh.log").read_text() if (tmp_path / "ssh.log").exists() else ""
     return result, log.splitlines()
@@ -264,11 +289,36 @@ def test_every_launcher_call_carries_the_site(sched):
     assert all("--site artemis" in call for call in calls), calls
 
 
+def test_model_prefix_reaches_the_launcher_filters(sched):
+    result, calls = scheduling_run(sched, [""], env={"MELT_MODEL_PREFIX": "anneal-synth"})
+    assert result.returncode == 0, result.stderr
+    assert calls, "the script never reached the launcher"
+    assert all("--models anneal-synth-step-33000" in call for call in calls), calls
+
+
 def test_a_round_with_missing_slices_is_retried(sched):
     result, calls = scheduling_run(sched, ["missing  fondue-step-33000 x a/b", ""])
     assert result.returncode == 0, result.stderr
     packs = [call for call in calls if "--benchmarks librispeech-validation-clean" in call]
     assert len(packs) == 2, calls
+
+
+def test_ssh_calls_go_through_the_control_socket(sched):
+    """With MELT_SSH_SOCKET set, every ssh call reuses the ControlMaster socket."""
+    result, calls = scheduling_run(sched, [""], env={"MELT_SSH_SOCKET": "/tmp/cm.sock"})
+    assert result.returncode == 0, result.stderr
+    assert calls, "the script never reached the launcher"
+    assert all(call.startswith("-S /tmp/cm.sock") for call in calls), calls
+
+
+def test_incomplete_battery_fails_instead_of_scoring(sched):
+    """Slices missing after all rounds: exit nonzero, report status, never score."""
+    missing = "missing  fondue-step-33000 x a/b"
+    result, calls = scheduling_run(sched, [missing, missing], rounds="1")
+    assert result.returncode != 0
+    assert not any("evaluate.py score" in call for call in calls), calls
+    assert any("evaluate.py status" in call for call in calls)  # status still reported
+    assert "not scoring" in result.stderr
 
 
 def test_a_failing_status_call_is_not_read_as_done(sched):

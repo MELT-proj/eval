@@ -135,6 +135,16 @@ ssh when the local host has no SLURM client, and in place when it does; the
 campaign config it edits defaults to
 `$EVAL_ROOT/speechval-fondue/config.yaml` (`MELT_FONDUE_CONFIG` overrides).
 
+The two Fondue anneal families (synth and no-synth) went out as whole
+campaigns through `scripts/fondue_anneal_battery.sh`: four lanes — each
+family split into its equal-step pairs (scheduled first) and its tail steps —
+each lane one checkpoint at a time through the scheduler above, all four
+concurrent. Every checkpoint launch is gated on a `.verified` marker
+(the mn5 → nyx copy writes one per folder) and on a live ssh ControlMaster
+socket, and the battery pre-adds every model entry before any lane starts so
+concurrent lanes never race on the campaign config. `--dry-run` prints the
+lanes and gate results; re-running only resumes what has no successful log.
+
 ### Where it runs
 
 - `--site <name>`: through SLURM, using `infra/sites/<name>.sh` for the venv,

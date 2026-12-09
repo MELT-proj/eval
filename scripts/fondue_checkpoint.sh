@@ -23,8 +23,16 @@
 #   MELT_MIRROR            melt-eval checkout there      (default: /mnt/scratch-artemis/giuseppe/melt-eval-speechval)
 #   MELT_FONDUE_CONFIG     campaign config to edit       (default: $EVAL_ROOT/speechval-fondue/config.yaml)
 #   MELT_FONDUE_CKPT_ROOT  directory holding checkpoint-<N>
+#   MELT_MODEL_PREFIX      model name becomes <prefix>-step-<N>
+#                          (default: fondue). Two runs whose step numbers mean
+#                          different models (Fondue anneal families) must set
+#                          different prefixes so no log dir ever pools them.
 #   MELT_TIME              per-pack wall time            (default: 03:00:00)
 #   MELT_PY                interpreter with inspect_ai   (default: the melteval venv)
+#   MELT_SSH_SOCKET        ControlMaster socket for ssh  (default: none, a
+#                          direct connection). Set when the key needs a
+#                          passphrase: open `ssh -M -S <path> -fN artemis`
+#                          once and the scheduler never prompts.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -35,6 +43,12 @@ CONFIG="${MELT_FONDUE_CONFIG:-/mnt/scratch-artemis/giuseppe/melt-data/eval-runs/
 PACK_TIME="${MELT_TIME:-03:00:00}"
 PY="${MELT_PY:-/mnt/scratch-artemis/giuseppe/venvs/melteval/bin/python}"
 ROUNDS="${MELT_ROUNDS:-3}"
+
+# Reuse a ControlMaster socket the user opened once (the key needs a
+# passphrase, so scripts must never prompt): `ssh -M -S <path> -fN <site>`.
+# Quotes inside a ${:+} expansion are literal, so an array is the safe form.
+SSH_OPTS=()
+[[ -n "${MELT_SSH_SOCKET:-}" ]] && SSH_OPTS+=(-S "$MELT_SSH_SOCKET")
 
 # Each pack has to finish inside gpu-short's 4 h. Split by cost, not by name:
 # ASR ~1 h, FLEURS ST ~2 h, the remaining ST ~2 h on a6000.
@@ -71,7 +85,8 @@ done
 [[ "$STEP" =~ ^[0-9]+$ ]] || { echo "the checkpoint step must be a number, got '$STEP'" >&2; exit 2; }
 
 CKPT="${CKPT_ROOT}/checkpoint-${STEP}"
-MODEL="fondue-step-${STEP}"
+PREFIX="${MELT_MODEL_PREFIX:-fondue}"
+MODEL="${PREFIX}-step-${STEP}"
 [[ -d "$CKPT" ]] || { echo "no such checkpoint: $CKPT" >&2; exit 1; }
 [[ -f "$CONFIG" ]] || { echo "no such campaign config: $CONFIG" >&2; exit 1; }
 
@@ -82,6 +97,7 @@ MODEL="fondue-step-${STEP}"
 # and share a hand-named one. Both must stay valid YAML.
 edit_config() {
   "$(command -v python3)" - "$CONFIG" "$MODEL" "$CKPT" "$PACK_TIME" "$1" <<'PY'
+import os
 import re
 import sys
 from pathlib import Path
@@ -107,8 +123,12 @@ if not starts:
 
 bounds = starts + [len(block)]
 entries = [block[starts[n] : bounds[n + 1]] for n in range(len(starts))]
-while entries and entries[-1] and not entries[-1][-1].strip():
-    entries[-1].pop()
+# An entry's slice carries the blank lines that separated it from the next
+# one; drop them here and let the join below add exactly one separator, or
+# repeated edits accumulate a new blank line per entry per run.
+for entry in entries:
+    while entry and not entry[-1].strip():
+        entry.pop()
 had_blank = any(not line.strip() for line in block)
 prefix = block[: starts[0]]
 
@@ -160,8 +180,20 @@ if dry:
     print(f'pack time would be set to "{pack_time}"')
     sys.exit(0)
 
-path.write_text("\n".join(lines) + "\n")
-print(f"{'rewritten' if already else 'added'} {model} in {path}")
+# Two lanes can schedule checkpoints of the same family at once (see
+# scripts/fondue_anneal_battery.sh), so the rewrite must be atomic — a reader
+# ever sees the old or the new whole file, never a torn one — and the temp
+# file must be unique per process, so two concurrent edits never share it.
+# An edit that changes nothing writes nothing at all, which keeps the
+# common, everything-is-pre-added case free of concurrent writes.
+new_text = "\n".join(lines) + "\n"
+if new_text == path.read_text():
+    print(f"{model} already up to date in {path}")
+else:
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(new_text)
+    os.replace(tmp, path)
+    print(f"{'rewritten' if already else 'added'} {model} in {path}")
 PY
 }
 
@@ -204,7 +236,7 @@ launch() {
   else
     local args
     printf -v args '%q ' "$@"
-    ssh "$SITE" "cd $(printf '%q' "$MIRROR") && MELT_TIME=$(printf '%q' "$PACK_TIME") $(printf '%q' "$PY") scripts/evaluate.py $args"
+    ssh "${SSH_OPTS[@]}" "$SITE" "cd $(printf '%q' "$MIRROR") && MELT_TIME=$(printf '%q' "$PACK_TIME") $(printf '%q' "$PY") scripts/evaluate.py $args"
   fi
 }
 
@@ -234,6 +266,14 @@ for round in $(seq 1 "$ROUNDS"); do
   fi
   echo "some slices are still missing; going round again"
 done
+
+if needs_work; then
+  echo "slices are still missing after ${ROUNDS} round(s); not scoring" >&2
+  echo
+  echo "== final status"
+  launch status "$CONFIG" --models "$MODEL" --site "$SITE"
+  exit 1
+fi
 
 if [[ "$DO_SCORE" == 1 ]]; then
   echo
