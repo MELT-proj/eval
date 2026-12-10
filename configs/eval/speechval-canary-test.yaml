@@ -1,0 +1,105 @@
+# Canary-1B-v2 on speechval-test: the test twin of speechval-canary.yaml.
+#
+# Canary is NeMo, not a chat model: its instruction is a fixed
+# `<task>|<source>|<target>` spec, turned into transcribe() arguments. It
+# covers 25 languages -- EU-24 minus Irish, plus ru/uk -- and translates only
+# with English on one side. Unsupported slices are skipped explicitly below.
+#
+# MCIF is included, using canary's own spec rather than the free-text chat
+# prompts the corpus ships: `instruction_override` makes the model entry's
+# instruction win over a sample's own prompt (see scripts/evaluate.py's plan).
+# MCIF's short-track ST is English speech into the slice's `lang` (de/it) and
+# its records carry no src_lang, hence the literal `en` in `chunked_st`.
+#
+#   python scripts/evaluate.py plan configs/eval/speechval-canary-test.yaml --site artemis
+#   python scripts/evaluate.py run  configs/eval/speechval-canary-test.yaml --site artemis --wait
+
+name: speechval-canary-test
+output_dir: ${EVAL_ROOT}/speechval-canary-test
+
+models:
+  - name: canary-1b-v2
+    model: melt/hf/canary
+    venv: /mnt/scratch-artemis/giuseppe/melt-data/pyextras/canary-shim/activate
+    args: [-M, batch_size=16]
+    instruction_override: true
+    instruction:
+      asr: "asr|{lang_code}|{lang_code}"
+      st: "st|{src_lang_code}|{tgt_lang_code}"
+      chunked_asr: "asr|{lang_code}|{lang_code}"
+      chunked_st: "st|en|{lang_code}"
+
+benchmarks: configs/eval/suites/speechval-test.yaml
+
+skip:
+  # FLEURS ga: Irish is not one of canary's 25 languages.
+  - fleurs-ga_en
+  - fleurs-en_ga
+  # One pooled 26-language ASR slice that includes ga; canary raises on a
+  # language it does not cover and a slice cannot drop one language.
+  - fleurs24-asr-test
+  # Chat-only benchmarks: canary has no open-ended QA/chat path.
+  - mcif-sfp
+  - air-bench-chat-speech
+  # EuroparlST pairs with no English side (56 of 72): canary translates only en<->X.
+  - europarl-st-fr_de
+  - europarl-st-fr_es
+  - europarl-st-fr_it
+  - europarl-st-fr_pt
+  - europarl-st-fr_pl
+  - europarl-st-fr_ro
+  - europarl-st-fr_nl
+  - europarl-st-de_fr
+  - europarl-st-de_es
+  - europarl-st-de_it
+  - europarl-st-de_pt
+  - europarl-st-de_pl
+  - europarl-st-de_ro
+  - europarl-st-de_nl
+  - europarl-st-es_fr
+  - europarl-st-es_de
+  - europarl-st-es_it
+  - europarl-st-es_pt
+  - europarl-st-es_pl
+  - europarl-st-es_ro
+  - europarl-st-es_nl
+  - europarl-st-it_fr
+  - europarl-st-it_de
+  - europarl-st-it_es
+  - europarl-st-it_pt
+  - europarl-st-it_pl
+  - europarl-st-it_ro
+  - europarl-st-it_nl
+  - europarl-st-pt_fr
+  - europarl-st-pt_de
+  - europarl-st-pt_es
+  - europarl-st-pt_it
+  - europarl-st-pt_pl
+  - europarl-st-pt_ro
+  - europarl-st-pt_nl
+  - europarl-st-pl_fr
+  - europarl-st-pl_de
+  - europarl-st-pl_es
+  - europarl-st-pl_it
+  - europarl-st-pl_pt
+  - europarl-st-pl_ro
+  - europarl-st-pl_nl
+  - europarl-st-ro_fr
+  - europarl-st-ro_de
+  - europarl-st-ro_es
+  - europarl-st-ro_it
+  - europarl-st-ro_pt
+  - europarl-st-ro_pl
+  - europarl-st-ro_nl
+  - europarl-st-nl_fr
+  - europarl-st-nl_de
+  - europarl-st-nl_es
+  - europarl-st-nl_it
+  - europarl-st-nl_pt
+  - europarl-st-nl_pl
+  - europarl-st-nl_ro
+
+pack:
+  time: "12:00:00"
+  max_slices: 64
+  gpus: 1

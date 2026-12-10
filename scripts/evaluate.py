@@ -303,7 +303,11 @@ def plan(
                 # needs one from the model entry -- except for MELT, whose
                 # prompt comes from the checkpoint's training config, and for
                 # a provider that ignores the prompt altogether (Whisper).
-                if bench.get("needs_instruction") and family in ("hf", "smurf") and not ignores_instruction(model):
+                # `instruction_override` supplies the entry's instruction even
+                # where the corpus ships its own (Canary's fixed
+                # `<task>|<src>|<tgt>` spec over MCIF's free-text prompts).
+                wants_instruction = bench.get("needs_instruction") or model_cfg.get("instruction_override")
+                if wants_instruction and family in ("hf", "smurf") and not ignores_instruction(model):
                     instruction = (model_cfg.get("instruction") or {}).get(task)
                     if isinstance(instruction, dict):
                         # One literal instruction per dataset_id, for a model whose environment

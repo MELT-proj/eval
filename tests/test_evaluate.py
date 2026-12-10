@@ -149,6 +149,28 @@ class TestPlan:
             a.startswith("instruction=") for a in jobs["qwen", "audio_mcq-air-bench-foundation-speech"].args
         )
 
+    def test_instruction_override_feeds_the_entry_instruction_to_promptful_benchmarks(self, tmp_path):
+        """MCIF ships chat prompts; a model whose input is a fixed spec overrides them."""
+        config = _config(tmp_path)
+        config["models"].append(
+            {
+                "name": "canary",
+                "model": "melt/hf/canary",
+                "instruction_override": True,
+                "instruction": {"chunked_asr": "asr|{lang_code}|{lang_code}"},
+            }
+        )
+        jobs, _ = evaluate.plan(config)
+        jobs = {(job.model_name, job.slice): job for job in jobs}
+        canary = jobs["canary", "chunked_asr-mcif-long-fixed-en"]
+        assert 'instruction="asr|{lang_code}|{lang_code}"' in canary.args
+        assert "instruction_override=true" in canary.args
+        # Without the flag the corpus prompt is used as shipped, and nothing is passed.
+        desta = jobs["desta", "chunked_asr-mcif-long-fixed-en"]
+        assert not any(
+            a.startswith("instruction=") or a.startswith("instruction_override=") for a in desta.args
+        )
+
     def test_a_system_prompt_is_a_model_argument_per_task_with_a_default(self, tmp_path):
         """Only a model entry with `system:` gets one; a task not listed falls back to `default`."""
         jobs, _ = _jobs(tmp_path)
