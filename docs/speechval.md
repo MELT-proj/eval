@@ -22,14 +22,13 @@ from the Lhotse `librispeech/{clean,other}/validation` tree.
 Not part of it: `fleurs24-asr-dev.yaml` (FLEURS ASR), and `fleurs24-st-xen-dev.yaml` (training's 100-per-language
 subsample; the full twin above is separate).
 
-Every benchmark covers all of its languages; only dev is capped, per language or direction (VoxPopuli 1000, CoVoST2 2000).
+Only dev is capped, per language or direction (VoxPopuli 1000, CoVoST2 2000).
 VoxPopuli dev has 14 languages, not 16: et (47 usable cuts) and lt (3) are too small to score.
 CoVoST2 has 36 directions: 21 X->en (ar ca cy de es et fa fr id it ja lv mn nl pt ru sl sv ta tr zh) and 15 en->X
-(ar ca cy de et fa id ja lv mn sl sv ta tr zh). Suites: `covost2-dev` / `covost2-enx-dev`.
-The `speechval-test` suite slices only the campaign's language scope -- official EU-24 plus ru/uk -- so its CoVoST2
-rows are 11 X->en (de es et fr it lv nl pt ru sl sv) and 5 en->X (de et lv sl sv); the other 20 directions stay in
-the frozen set but are not run. Filtering lives in the suite, not the spec: the spec hash must keep matching the
-frozen set.
+(ar ca cy de et fa id ja lv mn sl sv ta tr zh). The `speechval-{dev,test}` suites slice only the campaign's
+language scope -- official EU-24 plus ru/uk -- so their CoVoST2 rows are 11 X->en (de es et fr it lv nl pt ru sl sv)
+and 5 en->X (de et lv sl sv); the other 20 directions stay in the frozen sets but are not run. Filtering lives in
+the suite, not the spec: the spec hash must keep matching the frozen set.
 
 ## FLEURS en->X references
 

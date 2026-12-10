@@ -327,17 +327,27 @@ class TestSpeechvalDevSpecs:
         assert [s["shar_path"].replace("/test", "/dev") for s in test] == [s["shar_path"] for s in dev]
         assert all("max_samples" not in s for s in test)
 
-    def test_covost_suites_run_every_dev_and_test_direction(self):
+    SCOPE_XEN = ["de", "es", "et", "fr", "it", "lv", "nl", "pt", "ru", "sl", "sv"]
+    SCOPE_ENX = ["de", "et", "lv", "sl", "sv"]
+    EU24_RU_UK = {
+        "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "ga", "it",
+        "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
+    }  # fmt: skip
+
+    def test_covost_suites_stay_within_the_language_scope(self):
+        """The speechval suites run official EU-24 + ru/uk, not every direction the corpus carries."""
         import yaml
 
-        for path, suffix, names in (
-            ("speechval-dev.yaml", "-dev", ("covost2-dev", "covost2-enx-dev")),
-            ("v1.yaml", "", ("covost2", "covost2-enx")),
-        ):
-            suite = yaml.safe_load((self.ROOT / "configs/eval/suites" / path).read_text())["benchmarks"]
-            by_name = {b["name"]: {sl.get("dataset_id") for sl in b["slices"]} for b in suite}
-            assert by_name[names[0]] == {f"covost2-{x}_en{suffix}" for x in self.COVOST_XEN}
-            assert by_name[names[1]] == {f"covost2-en_{x}{suffix}" for x in self.COVOST_ENX}
+        suite = yaml.safe_load(
+            (self.ROOT / "configs/eval/suites/speechval-dev.yaml").read_text()
+        )["benchmarks"]
+        by_name = {b["name"]: {sl["dataset_id"] for sl in b["slices"]} for b in suite}
+        assert by_name["covost2-dev"] == {f"covost2-{x}_en-dev" for x in self.SCOPE_XEN}
+        assert by_name["covost2-enx-dev"] == {f"covost2-en_{x}-dev" for x in self.SCOPE_ENX}
+        for name in ("covost2-dev", "covost2-enx-dev"):
+            for dataset_id in by_name[name]:
+                src, tgt = dataset_id.removeprefix("covost2-").removesuffix("-dev").split("_")
+                assert src in self.EU24_RU_UK and tgt in self.EU24_RU_UK, dataset_id
 
     def test_fleurs_xen_test_mirrors_the_dev_full_spec_on_the_eu_locales(self, monkeypatch):
         """The 23 EU sources the dev suite runs reappear in the test spec; ru/uk are test-only probes."""

@@ -99,55 +99,37 @@ benchmarks:
       - {task: st, dataset_id: fleurs-en_sl-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: fleurs-en_sv-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
 
-  # configs/shar/st-eval-campaign-v1-dev.yaml: CoVoST2 dev, all 36 directions, each capped at 2000. One benchmark per
-  # direction of travel so the 15 en->X ones can be run apart from the 21 X->en ones (same frozen set).
+  # configs/shar/st-eval-campaign-v1-dev.yaml: CoVoST2 dev (each direction capped at 2000). The spec carries all 36
+  # directions; these suites slice only the campaign's language scope -- official EU-24 plus ru/uk: 11 X->en and 5
+  # en->X. Out of scope and not sliced: ar ca cy fa id ja mn ta tr zh. One benchmark per direction of travel.
   - name: covost2-dev
     frozen_set: ${COVOST2_DEV_SET}
     post_venv: ${METRICS_VENV_PATH}
     needs_instruction: true
     slices:
-      - {task: st, dataset_id: covost2-ar_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-ca_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-cy_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-de_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-es_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-et_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-fa_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-fr_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-id_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-it_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-ja_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-lv_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-mn_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-nl_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-pt_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-ru_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-sl_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-sv_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-ta_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-tr_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-zh_en-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
 
+  # Same frozen set, English audio into each target; CoVoST2's only in-scope en->X targets are de et lv sl sv.
   - name: covost2-enx-dev
     frozen_set: ${COVOST2_DEV_SET}
     post_venv: ${METRICS_VENV_PATH}
     needs_instruction: true
     slices:
-      - {task: st, dataset_id: covost2-en_ar-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_ca-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_cy-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-en_de-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-en_et-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_fa-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_id-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_ja-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-en_lv-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_mn-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-en_sl-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: covost2-en_sv-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_ta-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_tr-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
-      - {task: st, dataset_id: covost2-en_zh-dev, post_scorers: [melteval/rescore.py@metricx_scorer]}
 
   # configs/shar/europarl-st-dev.yaml: EuroparlST, the 72 directions among en/fr/de/es/it/pt/pl/ro/nl (validation, 500 per direction).
   # MetricX-24 hybrid XXL (reference-based) post-hoc, from custom.sentence (the source transcript).
