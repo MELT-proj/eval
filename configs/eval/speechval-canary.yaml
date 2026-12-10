@@ -24,28 +24,7 @@ skip:
   # FLEURS ga: Irish is not one of the 25 languages canary covers.
   - fleurs-ga_en-dev
   - fleurs-en_ga-dev
-  # CoVoST2 directions with a language canary does not cover (ar ca cy fa id ja
-  # mn ta tr zh), both ways.
-  - covost2-ar_en-dev
-  - covost2-ca_en-dev
-  - covost2-cy_en-dev
-  - covost2-fa_en-dev
-  - covost2-id_en-dev
-  - covost2-ja_en-dev
-  - covost2-mn_en-dev
-  - covost2-ta_en-dev
-  - covost2-tr_en-dev
-  - covost2-zh_en-dev
-  - covost2-en_ar-dev
-  - covost2-en_ca-dev
-  - covost2-en_cy-dev
-  - covost2-en_fa-dev
-  - covost2-en_id-dev
-  - covost2-en_ja-dev
-  - covost2-en_mn-dev
-  - covost2-en_ta-dev
-  - covost2-en_tr-dev
-  - covost2-en_zh-dev
+  # CoVoST2: the suite runs only the directions canary covers, so nothing to skip.
   # EuroparlST pairs with no English side (56 of 72). All eight languages are
   # covered by canary, but it translates only en<->X.
   - europarl-st-fr_de-dev
