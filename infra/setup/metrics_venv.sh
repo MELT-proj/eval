@@ -27,7 +27,7 @@
 #
 # Needs internet (git + PyPI). The COMET/BERTScore checkpoints and the MCIF
 # reference files are separate: cache those from a login node too, see
-# docs/jupiter-continuous-eval.md "Offline models for the post-hoc scorers".
+# README.md "Reproducing MCIF's official metrics".
 
 set -euo pipefail
 

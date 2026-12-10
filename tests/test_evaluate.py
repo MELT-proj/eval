@@ -319,8 +319,8 @@ class TestSuite:
         return config_file
 
     def test_a_suite_path_is_read_from_the_repo_root(self, tmp_path):
-        config = evaluate.load_config(self._write(tmp_path, "configs/eval/suites/v1.yaml"), None)
-        assert "voxpopuli" in [b["name"] for b in config["benchmarks"]]
+        config = evaluate.load_config(self._write(tmp_path, "configs/eval/suites/speechval-test.yaml"), None)
+        assert "voxpopuli-test" in [b["name"] for b in config["benchmarks"]]
 
     def test_an_inline_list_is_kept_as_written(self, tmp_path):
         config = evaluate.load_config(self._write(tmp_path, [{"name": "a", "slices": []}]), None)
@@ -344,17 +344,17 @@ class TestSuite:
     def test_the_snapshot_holds_the_expanded_suite(self, tmp_path):
         import yaml
 
-        config = evaluate.load_config(self._write(tmp_path, "configs/eval/suites/v1.yaml"), None)
+        config = evaluate.load_config(self._write(tmp_path, "configs/eval/suites/speechval-test.yaml"), None)
         evaluate.snapshot_config(config)
         snapshot = yaml.safe_load((tmp_path / "out" / "config.yaml").read_text())
         assert snapshot["benchmarks"] == config["benchmarks"]
         assert not any(k.startswith("_") for k in snapshot)
 
-    @pytest.mark.parametrize("name", ["baselines-v1", "smurf-v1"])
-    def test_the_real_configs_share_the_suite(self, name, tmp_path):
+    @pytest.mark.parametrize(("name", "suite"), [("speechval-canary", "speechval-dev.yaml"),
+                                                 ("speechval-fondue-anneal-synth-test", "speechval-test.yaml")])
+    def test_the_real_configs_share_the_suite(self, name, suite, tmp_path):
         config = evaluate.load_config(ROOT / "configs" / "eval" / f"{name}.yaml", str(tmp_path))
-        suite = evaluate.load_benchmarks("configs/eval/suites/v1.yaml")
-        assert config["benchmarks"] == suite
+        assert config["benchmarks"] == evaluate.load_benchmarks(f"configs/eval/suites/{suite}")
 
     SPEECHVAL_TEST = "configs/eval/suites/speechval-test.yaml"
     SPEECHVAL_TEST_NAMES = [

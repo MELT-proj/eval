@@ -188,7 +188,7 @@ def instruction_prompt(
             with this template, filled with ``{question}`` and ``{options}``
             (``"a", "b" or "c"``, see :func:`melteval.prompt.quoted_options`),
             for a model whose authors lay the options out their own way
-            (currently only DeSTA2.5, in ``baselines-v1.yaml``).
+            (currently only DeSTA2.5, in the baseline configs).
         instruction_override: Use *instruction* even for samples that carry one
             of their own. Needed by a non-chat model whose input is a fixed
             control string (Canary's ``<task>|<src>|<tgt>``) while the corpus

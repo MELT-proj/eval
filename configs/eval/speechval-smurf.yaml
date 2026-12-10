@@ -7,8 +7,8 @@
 #
 # CoVoST2 runs only in the directions both sides of which the model covers
 # (en<->EU: 11 X->en, 5 en->X); the rest are skipped explicitly, as in the
-# canary config. smurf-v1 skipped the whole benchmark instead, which was a
-# campaign choice, not a model limitation.
+# canary config. The retired v1 suite skipped the whole benchmark instead,
+# which was a campaign choice, not a model limitation.
 #
 #   python scripts/evaluate.py plan configs/eval/speechval-smurf.yaml --site artemis
 #   python scripts/evaluate.py run  configs/eval/speechval-smurf.yaml --site artemis --wait

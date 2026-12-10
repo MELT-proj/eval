@@ -16,7 +16,7 @@ missing. On a site that sets ``MELT_PACK_GPUS`` (JUPITER: whole 4-GPU nodes), or
 with a ``pack:`` block naming ``gpus``, the pending jobs go to SLURM as packs
 instead: one job per node, one worker per GPU, the model loaded once per worker
 (see "Packs" below). The config format and the output folder are described in
-docs/running-evaluations.md; configs/eval/baselines-v1.yaml is an example.
+docs/running-evaluations.md; configs/eval/speechval-canary.yaml is an example.
 """
 
 from __future__ import annotations
@@ -974,7 +974,7 @@ def main(argv: list[str] | None = None) -> None:
     """Parse arguments and dispatch."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=COMMANDS)
-    parser.add_argument("config", type=Path, help="Evaluation config YAML (e.g. configs/eval/baselines-v1.yaml).")
+    parser.add_argument("config", type=Path, help="Evaluation config YAML (e.g. configs/eval/speechval-canary.yaml).")
     parser.add_argument("--out", help="Output folder, instead of the config's output_dir.")
     where = parser.add_mutually_exclusive_group()
     where.add_argument("--site", help="Submit through SLURM with infra/sites/<site>.sh (also loads its variables).")

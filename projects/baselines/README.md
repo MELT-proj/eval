@@ -4,19 +4,22 @@ Every model (baselines, MELT) on every benchmark slice (AIR-Bench, MCIF,
 ASR/ST sets, etc.), as one table.
 
 ```
-configs/eval/baselines-v1.yaml     # which models × which benchmark slices
 scripts/evaluate.py                # runs them, one job per (model, slice)
 projects/baselines/report.py       # logs → summary.csv, results_long.csv, results.xlsx
 ```
+
+The campaign config behind the original table, `configs/eval/baselines-v1.yaml`,
+was retired together with the v1 suite on 2026-12-10; its finished logs and the
+report remain. New campaigns are defined in `configs/eval/speechval-*.yaml`.
 
 ## Run it
 
 How the launcher works: [docs/running-evaluations.md](../../docs/running-evaluations.md).
 
 ```bash
-python scripts/evaluate.py plan  configs/eval/baselines-v1.yaml --site bocconi
-python scripts/evaluate.py run   configs/eval/baselines-v1.yaml --site bocconi --wait
-python scripts/evaluate.py score configs/eval/baselines-v1.yaml --site bocconi --wait
+python scripts/evaluate.py plan  <config> --site <site>
+python scripts/evaluate.py run   <config> --site <site> --wait
+python scripts/evaluate.py score <config> --site <site> --wait
 ```
 
 The table lands in `<output_dir>/results/`. `report.py` also runs on its own,
@@ -29,9 +32,8 @@ python projects/baselines/report.py --log-root <dir> --log-root <dir> --out repo
 Models: the baselines are `melt/hf/qwen2_audio`, `melt/hf/qwen3_omni`, `melt/hf/whisper` and `melt/hf/desta25`,
 at the revisions pinned in [docs/baseline-providers.md](../../docs/baseline-providers.md).
 MELT comes from the one run folder in `checkpoints/melt/` (gitignored, relative
-to the repo root). SMURF is not here: it has its own config,
-[configs/eval/smurf-v1.yaml](../../configs/eval/smurf-v1.yaml), on the same
-suite; pass both log folders to `report.py` for one table. The MELT venv and the Shar frozen sets come from the environment
+to the repo root). SMURF was not here: it had its own config on the same suite
+(retired 2026-12-10); pass both log folders to `report.py` for one table. The MELT venv and the Shar frozen sets come from the environment
 (`MELT_VENV_PATH`, `FLEURS24_ASR_SET`, `FLEURS24_ST_XEN_SET`). Anything unset
 or missing on the current machine is skipped, with the reason.
 

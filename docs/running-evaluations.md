@@ -3,7 +3,7 @@
 One command evaluates a list of models on a list of benchmarks and puts every result in one folder:
 
 ```bash
-python scripts/evaluate.py run configs/eval/baselines-v1.yaml --site bocconi --wait
+python scripts/evaluate.py run configs/eval/speechval-canary.yaml --site artemis --wait
 ```
 
 ## 1. Naming a model
@@ -26,11 +26,11 @@ The prompt path follows from the name, and the launcher sets it.
 
 ## 2. Models x benchmarks config
 
-One YAML per campaign, e.g. [configs/eval/baselines-v1.yaml](../configs/eval/baselines-v1.yaml):
+One YAML per campaign, e.g. [configs/eval/speechval-canary.yaml](../configs/eval/speechval-canary.yaml):
 
 ```yaml
-name: baselines-v1
-output_dir: ${EVAL_ROOT}/baselines-v1      # where everything goes
+name: my-campaign
+output_dir: ${EVAL_ROOT}/my-campaign      # where everything goes
 
 models:
   - name: qwen2-audio                      # folder name and row in the report
@@ -79,7 +79,7 @@ benchmarks:
 - A slice may add `args` (e.g. `[--max-tokens, "4096"]`) and `time` (the SLURM
   wall clock; in a pack, the pack's minimum wall clock and the order slices are taken in, longest first).
 - `benchmarks` may instead be the path of a suite file holding the list
-  (`benchmarks: configs/eval/suites/v1.yaml`). The real configs do this, so
+  (`benchmarks: configs/eval/suites/speechval-dev.yaml`). The real configs do this, so
   every campaign scores the same benchmark definitions; a campaign that runs
   part of a suite says so with `skip`, never with its own copy of the list.
 - `skip` (a model entry, or the whole config): globs matched against a
@@ -173,8 +173,8 @@ exports `MELT_PACK_GPUS` (JUPITER: 4), `run` submits the pending slices as
 The command does not change:
 
 ```bash
-python scripts/evaluate.py plan configs/eval/smurf-v1.yaml --site jupiter      # ends with the packs `run` would submit
-python scripts/evaluate.py run  configs/eval/smurf-v1.yaml --site jupiter --limit 5 --wait   # smoke test: a few packs, not one job per slice
+python scripts/evaluate.py plan configs/eval/speechval-fondue-anneal-synth-test.yaml --site artemis      # ends with the packs `run` would submit
+python scripts/evaluate.py run  configs/eval/speechval-fondue-anneal-synth-test.yaml --site artemis --limit 5 --wait   # smoke test: a few packs, not one job per slice
 ```
 
 A config tunes packs with a `pack:` block (read only where packs are on):
@@ -232,8 +232,7 @@ pin their own `transformers`, hence a venv apart, pointed at by
 `infra/setup/metrics_venv.sh`, which installs `mcif-bench` 2.0 from git (its
 `mweralign` resegmentation needs no external binary), then warm the offline
 cache for the metric checkpoints and MCIF references — see
-[../README.md](../README.md#reproducing-mcifs-official-metrics-wercometbertscore)
-and, for JUPITER, [jupiter-continuous-eval.md](jupiter-continuous-eval.md#25-post-hoc-scoring).
+[../README.md](../README.md#reproducing-mcifs-official-metrics-wercometbertscore).
 
 ## 5. The output folder
 

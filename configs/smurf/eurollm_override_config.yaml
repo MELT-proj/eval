@@ -5,6 +5,6 @@
 # and works for any architecture. This is different from FBK's code  (smurf4eu/speechllm@595e857,
 # working_config/generate/), which is a full copy of the run's config (their
 # inference replaces the stored config instead).
-# Set via `model_config_override:` in configs/eval/smurf-v1.yaml, or -M model_config_override=<abs path>.
+# Set via `model_config_override:` in a campaign config, or -M model_config_override=<abs path>.
 cfg:
   prompt_format: eurollm

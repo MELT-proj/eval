@@ -137,7 +137,7 @@ def write_triples(triples: list[dict], out_path: str | Path) -> None:
 #
 # Run from the metrics venv (needs unbabel-comet), never as part of `inspect eval`.
 
-#: COMET-22 DA, the ST metric of eval suite v1.
+#: COMET-22 DA, the ST metric of the original eval suite.
 COMET_MODEL = "Unbabel/wmt22-comet-da"
 
 
