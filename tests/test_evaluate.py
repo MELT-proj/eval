@@ -359,11 +359,11 @@ class TestSuite:
     SPEECHVAL_TEST = "configs/eval/suites/speechval-test.yaml"
     SPEECHVAL_TEST_NAMES = [
         "librispeech-test-clean", "librispeech-test-other", "voxpopuli-test", "mls-test",
-        "fleurs24-asr-test", "mcif-chunked-asr", "fleurs24-st-xen-test", "fleurs24-st-enx-test",
-        "covost2-test", "covost2-enx-test", "europarl-st-test", "mcif-chunked-st", "mcif-sfp",
-        "air-bench-chat-speech",
+        "fleurs24-asr-test", "falar-test", "mcif-chunked-asr", "fleurs24-st-xen-test",
+        "fleurs24-st-enx-test", "covost2-test", "covost2-enx-test", "europarl-st-test",
+        "mcif-chunked-st", "mcif-sfp", "air-bench-chat-speech",
     ]  # fmt: skip
-    SPEECHVAL_TEST_COUNTS = [1, 1, 16, 8, 1, 2, 25, 23, 21, 15, 72, 4, 3, 1]
+    SPEECHVAL_TEST_COUNTS = [1, 1, 16, 8, 1, 1, 2, 25, 23, 11, 5, 72, 4, 3, 1]
 
     def _speechval_test(self, tmp_path):
         return evaluate.load_config(self._write(tmp_path, self.SPEECHVAL_TEST), None)["benchmarks"]
@@ -393,9 +393,12 @@ class TestSuite:
         assert by_name["air-bench-chat-speech"]["judge"] == "melt/hf/qwen3_omni"
 
         assert {name: b["frozen_set"] for name, b in by_name.items() if "frozen_set" in b} == {
+            "librispeech-test-clean": "${LIBRISPEECH_TEST_SET}",
+            "librispeech-test-other": "${LIBRISPEECH_TEST_SET}",
             "voxpopuli-test": "${VOXPOPULI_SET}",
             "mls-test": "${MLS_TEST_SET}",
             "fleurs24-asr-test": "${FLEURS24_ASR_SET}",
+            "falar-test": "${FALAR_TEST_SET}",
             "fleurs24-st-xen-test": "${FLEURS24_ST_XEN_SET}",
             "fleurs24-st-enx-test": "${FLEURS24_ST_ENX_SET}",
             "covost2-test": "${COVOST2_SET}",
@@ -436,9 +439,20 @@ class TestSuite:
         assert xen <= {i for i in covost2 if i.endswith("_en")}
         assert enx <= {i for i in covost2 if i.startswith("covost2-en_")}
 
-        for name, spec in (("librispeech-test-clean", "configs/hf/librispeech-hf-test-clean.yaml"),
-                           ("librispeech-test-other", "configs/hf/librispeech-hf-test-other.yaml")):  # fmt: skip
-            assert {s["dataset_id"] for s in benchmarks[name]["slices"]} == self._dataset_ids(spec)
+        for name, spec in (("librispeech-test-clean", "configs/shar/librispeech-test.yaml"),
+                           ("librispeech-test-other", "configs/shar/librispeech-test.yaml")):  # fmt: skip
+            assert {s["dataset_id"] for s in benchmarks[name]["slices"]} <= self._dataset_ids(spec)
+
+        # Language scope: official EU-24 languages plus the ru/uk probes. CoVoST2 offers
+        # ar ca cy fa id ja mn ta tr zh as well; those slices must not come back.
+        eu24_ru_uk = {
+            "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "ga", "it",
+            "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
+        }  # fmt: skip
+        for name in ("covost2-test", "covost2-enx-test"):
+            for slice_ in benchmarks[name]["slices"]:
+                src, tgt = slice_["dataset_id"].removeprefix("covost2-").split("_")
+                assert src in eu24_ru_uk and tgt in eu24_ru_uk, slice_["dataset_id"]
 
         mcif = self._dataset_ids("configs/hf/mcif.yaml")
         for name in ("mcif-chunked-asr", "mcif-chunked-st", "mcif-sfp"):

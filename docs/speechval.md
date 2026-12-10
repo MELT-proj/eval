@@ -26,6 +26,10 @@ Every benchmark covers all of its languages; only dev is capped, per language or
 VoxPopuli dev has 14 languages, not 16: et (47 usable cuts) and lt (3) are too small to score.
 CoVoST2 has 36 directions: 21 X->en (ar ca cy de es et fa fr id it ja lv mn nl pt ru sl sv ta tr zh) and 15 en->X
 (ar ca cy de et fa id ja lv mn sl sv ta tr zh). Suites: `covost2-dev` / `covost2-enx-dev`.
+The `speechval-test` suite slices only the campaign's language scope -- official EU-24 plus ru/uk -- so its CoVoST2
+rows are 11 X->en (de es et fr it lv nl pt ru sl sv) and 5 en->X (de et lv sl sv); the other 20 directions stay in
+the frozen set but are not run. Filtering lives in the suite, not the spec: the spec hash must keep matching the
+frozen set.
 
 ## FLEURS en->X references
 
@@ -133,10 +137,11 @@ guarded, exactly like the dev block.
 | `COVOST2_SET` | `covost2-test` | 36 | 329,103 | 520.7 |
 | `EUROPARL_ST_TEST_SET` | `europarl-st-test` | 72 | 88,227 | 230.8 |
 
-LibriSpeech test is an HF spec (`librispeech-test-{clean,other}`), not a frozen
-set; MCIF and AIR-Bench are HF specs too. Together with those, the test suite is
-~524k speech samples / ~1,150 h of audio (CoVoST2 alone is half of it) —
-roughly 4x the dev suite.
+LibriSpeech test is a frozen set too (`librispeech-test`, from the local Lhotse
+tree; 5,559 cuts); MCIF and AIR-Bench are HF specs. These frozen sets total
+~524k speech samples / ~1,150 h of audio (CoVoST2's 36 directions alone are
+half of it), though the suite only *runs* the EU-24 + ru/uk slices of CoVoST2 —
+16 of its 36 directions. Roughly 4x the dev suite.
 
 How they were built:
 
