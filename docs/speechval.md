@@ -132,7 +132,7 @@ guarded, exactly like the dev block.
 | `FLEURS24_ASR_SET` | `fleurs24-asr-test` | 26 | 20,988 | 68.2 |
 | `FALAR_TEST_SET` | `falar-test` | 1 (pt) | 16,376 | 100.6 |
 | `FLEURS24_ST_XEN_SET` | `fleurs24-st-xen-test` | 25 (incl. ru/uk) | 20,341 | 66.4 |
-| `FLEURS24_ST_ENX_SET` | `fleurs24-st-enx-test` | 23 | 14,457 | 39.5 |
+| `FLEURS24_ST_ENX_SET` | `fleurs24-st-enx-test` | 25 (incl. ru/uk) | 15,703 | 43.0 |
 | `COVOST2_SET` | `covost2-test` | 36 | 329,103 | 520.7 |
 | `EUROPARL_ST_TEST_SET` | `europarl-st-test` | 72 | 88,227 | 230.8 |
 
@@ -148,7 +148,7 @@ How they were built:
   `/mnt/scratch-nyx/giuseppe/melteval-verify/` after checking their embedded
   `spec` equals the current YAML (the X->en one already has the 25 sources,
   including the ru/uk probes).
-* VoxPopuli, MLS, FLEURS en->X, CoVoST2 and FALAR were frozen on artemis from
+* VoxPopuli, MLS, FLEURS en->X (25 targets: 23 EU + ru/uk probes), CoVoST2 and FALAR were frozen on artemis from
   the nyx Shar tree. Note VoxPopuli's spec reads `${AZEROS_INDEXED_DIR}`, so on
   nyx/artemis freeze it with `AZEROS_INDEXED_DIR=/mnt/scratch-nyx/giuseppe/melt/melt-data/shar`
   (not `LOCAL_DATASETS_DIR`); the freezer drops empty-text cuts (16,991 -> 16,529).

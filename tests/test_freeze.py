@@ -467,6 +467,29 @@ class TestSourceSpecs:
             assert source["shar_path"].endswith("/test")
             assert source["tags"]["dataset_id"] == "mls-" + source["tags"]["lang"]
 
+    def test_fleurs_enx_test_spec(self):
+        """Twenty-three EU targets plus the ru/uk probes, all en->X ST under one dataset_id each."""
+        import yaml
+
+        root = Path(__file__).parent.parent
+        path = root / "configs" / "shar" / "fleurs24-st-enx-test.yaml"
+        spec = yaml.safe_load(path.read_text())
+        assert spec["name"] == "fleurs24-st-enx-test"
+        sources = spec["input_cfg"]
+        assert len(sources) == 25
+        dataset_ids = [s["tags"]["dataset_id"] for s in sources]
+        assert len(set(dataset_ids)) == 25
+        assert {"fleurs-en_ru", "fleurs-en_uk"} <= set(dataset_ids)
+        for source in sources:
+            language = source["tags"]["tgt_lang"]
+            assert source["type"] == "lhotse_shar"
+            assert source["reference_map"] == f"configs/refs/fleurs-{language}-reference-test.json"
+            assert (root / source["reference_map"]).is_file()
+            assert source["tags"]["task"] == "st"
+            assert source["tags"]["src_lang"] == "en"
+            assert source["tags"]["dataset_id"] == f"fleurs-en_{language}"
+            assert source["shar_path"].endswith("/test")
+
     def test_fleurs_xen_test_spec(self):
         """Twenty-three EU locales plus the ru/uk probes, all X->en ST under one dataset_id each."""
         import yaml

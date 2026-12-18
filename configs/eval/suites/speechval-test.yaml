@@ -134,8 +134,8 @@ benchmarks:
       - {task: st, dataset_id: fleurs-ru_en, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: fleurs-uk_en, post_scorers: [melteval/rescore.py@metricx_scorer]}
 
-  # configs/shar/fleurs24-st-enx-test.yaml: English audio into each EU language (one slice per target).
-  # MetricX-24 post-hoc, from the English source.
+  # configs/shar/fleurs24-st-enx-test.yaml: English audio into each EU language plus the ru/uk
+  # probes (25 slices, one per target). MetricX-24 post-hoc, from the English source.
   - name: fleurs24-st-enx-test
     frozen_set: ${FLEURS24_ST_ENX_SET}
     needs_instruction: true
@@ -164,6 +164,8 @@ benchmarks:
       - {task: st, dataset_id: fleurs-en_sk, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: fleurs-en_sl, post_scorers: [melteval/rescore.py@metricx_scorer]}
       - {task: st, dataset_id: fleurs-en_sv, post_scorers: [melteval/rescore.py@metricx_scorer]}
+      - {task: st, dataset_id: fleurs-en_ru, post_scorers: [melteval/rescore.py@metricx_scorer]}
+      - {task: st, dataset_id: fleurs-en_uk, post_scorers: [melteval/rescore.py@metricx_scorer]}
 
   # configs/shar/st-eval-campaign-v1.yaml: CoVoST2 test (the same frozen set v1
   # uses). The frozen set carries all 36 directions, but this suite slices only

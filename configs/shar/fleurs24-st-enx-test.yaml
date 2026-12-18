@@ -1,6 +1,7 @@
 # FLEURS en->X ST test set: the full FLEURS en_us `test` audio, translated into
-# each of the 23 other EU-24 languages, scored against that language's FLEURS
-# transcription of the same sentence id. The mirror of fleurs24-st-xen-test.yaml:
+# each of the 23 other EU-24 languages plus the ru/uk probes, scored against
+# that language's FLEURS transcription of the same sentence id. The mirror of
+# fleurs24-st-xen-test.yaml:
 # FLEURS reads the same FLoRes sentences in every language, so a sentence id
 # joins English audio to its text in any target.
 #
@@ -11,7 +12,8 @@
 # per id (checked: no id has two), like the English map X->en uses.
 #
 # Coverage: a target language does not have every English test sentence: 251
-# of 350 for nl, 330-350 for the rest (2026-10-11). English recordings of a
+# of 350 for nl, 330-350 for the rest, 344 for ru and 329 for uk (2026-10-11,
+# ru/uk added 2026-12-18). English recordings of a
 # sentence the target lacks are dropped at freeze time and counted in
 # `dropped_no_reference`; that number is expected here, not a bug. en_us test
 # has ~1.85 recordings per sentence, so ~600 samples per direction (~460 for nl).
@@ -163,3 +165,16 @@ input_cfg:
     source_text_field: custom.pnc_text
     reference_map: configs/refs/fleurs-sv-reference-test.json
     tags: {task: st, src_lang: en, tgt_lang: sv, dataset_id: fleurs-en_sv}
+
+  # ru/uk: named probes, test-only like the X->en mirrors.
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/fleurs/en_us/test
+    source_text_field: custom.pnc_text
+    reference_map: configs/refs/fleurs-ru-reference-test.json
+    tags: {task: st, src_lang: en, tgt_lang: ru, dataset_id: fleurs-en_ru}
+
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/fleurs/en_us/test
+    source_text_field: custom.pnc_text
+    reference_map: configs/refs/fleurs-uk-reference-test.json
+    tags: {task: st, src_lang: en, tgt_lang: uk, dataset_id: fleurs-en_uk}

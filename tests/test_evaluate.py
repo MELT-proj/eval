@@ -385,7 +385,7 @@ class TestSuite:
         "fleurs24-st-enx-test", "covost2-test", "covost2-enx-test", "europarl-st-test",
         "mcif-chunked-st", "mcif-sfp", "air-bench-chat-speech",
     ]  # fmt: skip
-    SPEECHVAL_TEST_COUNTS = [1, 1, 16, 8, 1, 1, 2, 25, 23, 11, 5, 72, 4, 3, 1]
+    SPEECHVAL_TEST_COUNTS = [1, 1, 16, 8, 1, 1, 2, 25, 25, 11, 5, 72, 4, 3, 1]
 
     def _speechval_test(self, tmp_path):
         return evaluate.load_config(self._write(tmp_path, self.SPEECHVAL_TEST), None)["benchmarks"]
