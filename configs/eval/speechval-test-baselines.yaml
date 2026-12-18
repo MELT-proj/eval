@@ -156,6 +156,8 @@ models:
       - fleurs-en_sk
       - fleurs-en_sl
       - fleurs-en_sv
+      - fleurs-en_ru
+      - fleurs-en_uk
       - covost2-ca_en
       - covost2-cy_en
       - covost2-et_en

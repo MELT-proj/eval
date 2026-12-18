@@ -339,6 +339,18 @@ class TestSpeechvalDevSpecs:
             assert by_name[names[0]] == {f"covost2-{x}_en{suffix}" for x in self.COVOST_XEN}
             assert by_name[names[1]] == {f"covost2-en_{x}{suffix}" for x in self.COVOST_ENX}
 
+    def test_fleurs_enx_test_adds_the_ru_uk_probes(self, monkeypatch):
+        sources = self._load("fleurs24-st-enx-test.yaml", monkeypatch)
+        assert len(sources) == 25
+        by_lang = {s["tags"]["tgt_lang"]: s for s in sources}
+        assert {"ru", "uk"} <= set(by_lang)
+        for language in ("ru", "uk"):
+            source = by_lang[language]
+            assert source["tags"]["dataset_id"] == f"fleurs-en_{language}"
+            assert source["reference_map"] == f"configs/refs/fleurs-{language}-reference-test.json"
+            assert (Path(__file__).parent.parent / source["reference_map"]).is_file()
+            assert source["shar_path"].endswith("/test")
+
     def test_fleurs_xen_test_has_all_23_locales(self, monkeypatch):
         sources = self._load("fleurs24-st-xen-test.yaml", monkeypatch)
         dev = self._load("fleurs24-st-xen-dev-full.yaml", monkeypatch)

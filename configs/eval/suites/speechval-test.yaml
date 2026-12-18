@@ -140,8 +140,9 @@ benchmarks:
       - {task: st, dataset_id: fleurs-sv_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
 
   # configs/shar/fleurs24-st-enx-test.yaml: the same English test audio into
-  # each of the 23 targets. A target lacks some sentences; the difference is
-  # `dropped_no_reference` in the frozen set, expected here.
+  # each of the 23 EU targets plus the ru/uk probes (25 targets). A target
+  # lacks some sentences; the difference is `dropped_no_reference` in the
+  # frozen set, expected here.
   - name: fleurs24-st-enx-test
     frozen_set: ${FLEURS24_ST_ENX_SET}
     needs_instruction: true
@@ -170,6 +171,8 @@ benchmarks:
       - {task: st, dataset_id: fleurs-en_sk, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
       - {task: st, dataset_id: fleurs-en_sl, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
       - {task: st, dataset_id: fleurs-en_sv, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_ru, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-en_uk, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
 
   # configs/shar/st-eval-campaign-v1.yaml (frozen): CoVoST2 test, 21 X->en
   # directions. The 15 en->X directions are a separate benchmark so a model
