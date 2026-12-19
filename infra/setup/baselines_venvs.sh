@@ -196,7 +196,7 @@ build_main() {
 
 build_melt() {
     echo
-    echo "== transformers-5 venv (MELT/Cohere/Gemma/Voxtral) =="
+    echo "== transformers-5 venv (MELT/Cohere/Gemma/Voxtral/Qwen3-ASR; needs transformers>=5.13) =="
     [[ -d "$TRAINING_DIR" ]] || die ".[shar] needs the sibling training checkout at $TRAINING_DIR"
     ensure_venv "$MELT_DIR"
 

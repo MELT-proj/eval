@@ -1,0 +1,31 @@
+# AMI meeting corpus (https://groups.inf.ed.ac.uk/ami/corpus/), `test` split, from the HF mirror
+# edinburghcstr/ami: pre-segmented utterances. IHM (individual headset mic) is the main slice, SDM
+# (single distant mic) the harder one. References are upper-case without punctuation, so score with
+# `-T normalizer=english`.
+#
+# Read live (HF benchmark, immutable at the revision below); compute nodes run HF_HUB_OFFLINE=1, so
+# pull both configs from the login shell first -- see README.md, "Evaluating a HuggingFace benchmark".
+#
+#   inspect eval melteval/tasks.py@asr --model melt/<checkpoint> -T spec=<abs path>/configs/hf/ami-test.yaml \
+#     -T dataset_id=ami-ihm -T normalizer=english
+name: ami-test
+seed: 0
+
+input_cfg:
+  - type: hf_dataset
+    repo: edinburghcstr/ami
+    revision: 46f28f2503e2ec48f8867a84eef356c70476beab
+    name: ihm
+    split: test
+    id_column: audio_id
+    text_column: text
+    tags: {task: asr, lang: en, dataset_id: ami-ihm}
+
+  - type: hf_dataset
+    repo: edinburghcstr/ami
+    revision: 46f28f2503e2ec48f8867a84eef356c70476beab
+    name: sdm
+    split: test
+    id_column: audio_id
+    text_column: text
+    tags: {task: asr, lang: en, dataset_id: ami-sdm}

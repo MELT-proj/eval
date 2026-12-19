@@ -955,3 +955,22 @@ def test_benchmarks_can_be_a_list_of_suites(tmp_path):
         "LibriSpeech",
         "PolySpeech",
     ]
+
+
+class TestOodSuite:
+    SUITE = "configs/eval/suites/ood.yaml"
+
+    def test_slices_match_the_spec_dataset_ids(self):
+        import yaml
+
+        benchmarks = evaluate.load_benchmarks(self.SUITE)
+        by_name = {b["name"]: b for b in benchmarks}
+        ids = lambda b: {s["dataset_id"] for s in by_name[b]["slices"]}  # noqa: E731
+        for bench, spec in [("italic-test", "configs/shar/italic-test.yaml"), ("ouvia-test", "configs/shar/ouvia-test.yaml"),
+                            ("falar-test", "configs/shar/falar-test.yaml"), ("ami-test", "configs/hf/ami-test.yaml")]:
+            tags = {s["tags"]["dataset_id"] for s in yaml.safe_load((ROOT / spec).read_text())["input_cfg"]}
+            assert ids(bench) == tags, bench
+
+    def test_the_baselines_config_loads_and_qwen3_asr_skips_st(self, tmp_path):
+        config = evaluate.load_config(ROOT / "configs" / "eval" / "ood-baselines.yaml", str(tmp_path))
+        assert config["benchmarks"] == evaluate.load_benchmarks(self.SUITE)

@@ -1,0 +1,33 @@
+# ITALIC (Italian, out-of-domain ASR): the three `test` splits from MELT-proj on the HF Hub, in the
+# Shar tree (${LOCAL_DATASETS_DIR}/italic/it/<split>/test).
+#
+#   massive       2,974 cuts
+#   hard_noisy    1,253 cuts
+#   hard_speaker  1,441 cuts
+#
+# One dataset_id per split. Reference: `supervisions[0].text` (`text_field: text`) -- CHECK a cut of
+# each split before freezing (`custom.pnc_text` / `custom.transcription` may be the better field);
+# a wrong field does not crash, it scores against the wrong string.
+#
+# Freezing (CPU only):
+#   export LOCAL_DATASETS_DIR=/mnt/scratch-nyx/giuseppe/melt/melt-data/shar
+#   PYTHONPATH=. melteval freeze configs/shar/italic-test.yaml -o <frozen>/italic-test
+#   export ITALIC_TEST_SET=<frozen>/italic-test
+name: italic-test
+seed: 0
+
+input_cfg:
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/italic/it/massive/test
+    text_field: text
+    tags: {task: asr, lang: it, dataset_id: italic-massive}
+
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/italic/it/hard_noisy/test
+    text_field: text
+    tags: {task: asr, lang: it, dataset_id: italic-hard-noisy}
+
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/italic/it/hard_speaker/test
+    text_field: text
+    tags: {task: asr, lang: it, dataset_id: italic-hard-speaker}

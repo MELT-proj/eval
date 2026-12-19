@@ -1,0 +1,38 @@
+# Out-of-domain ASR/ST baselines on configs/eval/suites/ood.yaml.
+#
+#   python scripts/evaluate.py plan  configs/eval/ood-baselines.yaml --site artemis
+#   python scripts/evaluate.py run   configs/eval/ood-baselines.yaml --site artemis --wait
+#   python scripts/evaluate.py score configs/eval/ood-baselines.yaml --site artemis --wait
+name: ood-baselines
+output_dir: ${EVAL_ROOT}/ood-baselines
+benchmarks: configs/eval/suites/ood.yaml
+
+models:
+  # Qwen3-ASR-1.7B: transcription only, the instruction is the ISO code. Needs transformers>=5.13
+  # (the transformers-5 venv). No ST. The MCIF slices carry their own prompt, so the language
+  # override applies to them too.
+  - name: qwen3-asr-1.7b
+    model: melt/hf/qwen3_asr
+    venv: ${MELT_VENV_PATH}
+    args: [-M, batch_size=16]
+    instruction_override: true
+    instruction:
+      asr: "{lang_code}"
+      chunked_asr: "{lang_code}"
+    skip:
+      - mcif-chunked-st
+
+  - name: qwen3-omni-30b-a3b-instruct
+    model: melt/hf/qwen3_omni
+    args: [-M, batch_size=16]
+    instruction:
+      asr: "Transcribe this {lang} audio."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+
+  - name: whisper-large-v3
+    model: melt/hf/whisper
+    args: [-M, batch_size=8]
+    args_by_task:
+      st: [-M, task=translate]
+    skip:
+      - mcif-chunked-st

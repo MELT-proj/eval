@@ -32,6 +32,7 @@ from melteval.providers.gemma4 import Gemma4API
 from melteval.providers.melt import MELTAPI
 from melteval.providers.phi4 import Phi4MultimodalAPI
 from melteval.providers.qwen2_audio import Qwen2AudioAPI
+from melteval.providers.qwen3_asr import Qwen3ASRAPI
 from melteval.providers.qwen3_omni import Qwen3OmniAPI
 from melteval.providers.voxtral import VoxtralAPI
 from melteval.providers.whisper import WhisperAPI
@@ -42,6 +43,7 @@ from melteval.providers.whisper import WhisperAPI
 HF_MODELS: dict[str, type[BatchedSpeechAPI]] = {
     "qwen2_audio": Qwen2AudioAPI,
     "qwen3_omni": Qwen3OmniAPI,
+    "qwen3_asr": Qwen3ASRAPI,
     "gemma4": Gemma4API,
     "canary": CanaryAPI,
     "cohere_transcribe": CohereTranscribeAPI,

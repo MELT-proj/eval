@@ -9,13 +9,13 @@ benchmarks:
     frozen_set: ${LIBRISPEECH_VALIDATION_SET}
     needs_instruction: true
     slices:
-      - {task: asr, dataset_id: librispeech-validation-clean, time: "02:00:00"}
+      - {task: asr, dataset_id: librispeech-validation-clean, time: "02:00:00", args: [-T, normalizer=english]}
 
   - name: librispeech-validation-other
     frozen_set: ${LIBRISPEECH_VALIDATION_SET}
     needs_instruction: true
     slices:
-      - {task: asr, dataset_id: librispeech-validation-other, time: "02:00:00"}
+      - {task: asr, dataset_id: librispeech-validation-other, time: "02:00:00", args: [-T, normalizer=english]}
 
   # configs/shar/voxpopuli-dev.yaml. WER/CER use the language-agnostic `basic` normalizer (the scorer default) in every
   # slice; only en overrides it with the English one (numbers are spelled out in its reference).

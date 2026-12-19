@@ -1407,3 +1407,89 @@ class TestAzeros:
 
         with pytest.raises(ImportError, match="already imported"):
             import_model_class(str(tmp_path))
+
+
+class TestQwen3ASR:
+    """Qwen3-ASR's batch step with a fake model and processor (the real one needs transformers>=5.13)."""
+
+    class _Inputs(dict):
+        def to(self, device):
+            return self
+
+    class _Processor:
+        def __init__(self):
+            self.feature_extractor = types.SimpleNamespace(sampling_rate=16000)
+            self.request: dict = {}
+            self.decode_kwargs: dict = {}
+
+        def apply_transcription_request(self, audio, language=None, **kwargs):
+            import torch
+
+            self.request = {"n": len(audio), "language": language}
+            n = len(audio)
+            return TestQwen3ASR._Inputs(
+                input_ids=torch.zeros(n, 4, dtype=torch.long),
+                input_features=torch.zeros(n, 2, dtype=torch.float32),
+            )
+
+        def decode(self, ids, **kwargs):
+            self.decode_kwargs = kwargs
+            return [f" text{int(row[0])} " for row in ids]
+
+    class _Model:
+        def __init__(self):
+            import torch
+
+            self.dtype = torch.bfloat16
+            self.seen: dict = {}
+
+        def generate(self, **kwargs):
+            import torch
+
+            self.seen = kwargs
+            n = kwargs["input_ids"].shape[0]
+            prompt = kwargs["input_ids"]
+            new = torch.arange(n).unsqueeze(1)
+            return torch.cat([prompt, new], dim=1)
+
+    def _run(self, languages):
+        pytest.importorskip("torch")
+        from melteval.providers.qwen3_asr import _transcribe
+
+        processor, model = self._Processor(), self._Model()
+        batch = [_QwenRequest(text=code) for code in languages]
+        out = _transcribe(model, processor, "cpu", batch, languages, {"max_new_tokens": 256, "do_sample": False})
+        return out, processor, model
+
+    def test_completions_come_back_in_order_with_the_prompt_stripped(self):
+        out, _, _ = self._run(["en", "it"])
+        assert out == ["text0", "text1"]
+
+    def test_each_request_forces_its_own_language(self):
+        _, processor, _ = self._run(["en", "it"])
+        assert processor.request == {"n": 2, "language": ["en", "it"]}
+
+    def test_only_the_transcript_is_decoded(self):
+        _, processor, _ = self._run(["pt"])
+        assert processor.decode_kwargs == {"return_format": "transcription_only"}
+
+    def test_generation_kwargs_and_dtype(self):
+        _, _, model = self._run(["en"])
+        assert model.seen["do_sample"] is False
+        assert model.seen["max_new_tokens"] == 256
+        assert model.seen["input_features"].dtype == model.dtype
+
+    def test_parse_language(self):
+        from melteval.providers.qwen3_asr import parse_language
+
+        assert parse_language(" IT\n") == "it"
+        with pytest.raises(ValueError, match="instruction_override"):
+            parse_language("Transcribe this audio.")
+
+    def test_registered_as_an_hf_model(self):
+        from melteval.providers import family_of
+        from melteval.providers.qwen3_asr import Qwen3ASRAPI
+        from melteval.providers.router import HF_MODELS
+
+        assert HF_MODELS["qwen3_asr"] is Qwen3ASRAPI
+        assert family_of("melt/hf/qwen3_asr") == "hf"

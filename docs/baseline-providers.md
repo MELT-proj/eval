@@ -8,6 +8,7 @@ Each is a thin subclass of `melteval/providers/hf.py`, which owns what they shar
 | ----------------------------- | --------------------------- | ------------------------------------------ | -------------------- |
 | Qwen2-Audio-7B-Instruct       | `melt/hf/qwen2_audio`       | `0a095220c30b7b31434169c3086508ef3ea5bf0a` | 30 s                 |
 | Qwen3-Omni-30B-A3B-Instruct   | `melt/hf/qwen3_omni`        | `26291f793822fb6be9555850f06dfe95f2d7e695` | no fixed limit       |
+| Qwen3-ASR-1.7B                | `melt/hf/qwen3_asr`         | `bcd2b5b7f32b480ab5790554cfa8347f246a14f3` | not documented       |
 | Whisper large-v3              | `melt/hf/whisper`           | `06f233fe06e710322aca913c1bc4249a0d71fce1` | no limit (long-form) |
 | Cohere Transcribe (2B)        | `melt/hf/cohere_transcribe` | `d552dadc2922ba6f6c1f994f8db904d52dcaf942` | no limit (chunked)   |
 | DeSTA2.5-Audio (Llama-3.1-8B) | `melt/hf/desta25`           | `1427f8725d35a0c9da0c7c54b1ffcc157a5948af` | 30 s                 |
@@ -55,6 +56,21 @@ The instruction takes the placeholders of `render_smurf_prompt`: `{lang}` (langu
 - without language: `-T instruction='"Transcribe this audio."'`
 
 A frozen set whose samples carry their own `instruction` uses that one instead. The outer double quotes matter: inspect parses `-T` values as YAML (see docs/replication_notes.md).
+
+## Qwen3-ASR-1.7B
+
+ASR only (no translation, no chat). Needs `transformers>=5.13`, so it runs in the transformers-5 venv (`MELT_VENV_PATH`), not the main one.
+
+- The processor builds the whole prompt (`processor.apply_transcription_request`); the provider does not use the chat template.
+- **The instruction is the ISO language code** (`asr: "{lang_code}"`), forced per sample; the model's own language ID is bypassed. Benchmarks with their own prompts (MCIF) need `instruction_override: true`.
+- Output is decoded with `return_format="transcription_only"` (the `language X<asr_text>` header is dropped).
+- No clip limit is documented; MCIF `long` is skipped until measured.
+
+```bash
+infra/runners/submit_eval.sh <site> melt/hf/qwen3_asr <frozen-set> -T task_filter=asr -T instruction='"{lang_code}"' -M batch_size=16
+```
+
+Campaign config: `configs/eval/ood-baselines.yaml` (suite `configs/eval/suites/ood.yaml`).
 
 ## Qwen3-Omni-30B-A3B-Instruct
 

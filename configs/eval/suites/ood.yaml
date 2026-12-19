@@ -1,0 +1,54 @@
+# OOD suite: out-of-domain ASR (ITALIC it, Ouvia en, FalAR pt, AMI en) and ST (MCIF en->de/it),
+# plus MCIF short en ASR. Shared by configs in configs/eval/ (`benchmarks: <this file>`).
+#
+# Frozen sets (infra/sites/*.sh export the env names when the sets exist):
+#   ITALIC_TEST_SET  configs/shar/italic-test.yaml
+#   OUVIA_TEST_SET   configs/shar/ouvia-test.yaml
+#   FALAR_TEST_SET   configs/shar/falar-test.yaml (the speechval-test one)
+# AMI and MCIF are HF specs, read live (pre-fetch into HF_HOME: compute nodes are offline).
+
+benchmarks:
+  - name: italic-test
+    frozen_set: ${ITALIC_TEST_SET}
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: italic-massive}
+      - {task: asr, dataset_id: italic-hard-noisy}
+      - {task: asr, dataset_id: italic-hard-speaker}
+
+  - name: ouvia-test
+    frozen_set: ${OUVIA_TEST_SET}
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: ouvia-en, args: [-T, normalizer=english]}
+
+  - name: falar-test
+    frozen_set: ${FALAR_TEST_SET}
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: falar-pt}
+
+  # AMI: upper-case, unpunctuated references -> English normalizer.
+  - name: ami-test
+    spec: configs/hf/ami-test.yaml
+    needs_instruction: true
+    slices:
+      - {task: asr, dataset_id: ami-ihm, args: [-T, normalizer=english]}
+      - {task: asr, dataset_id: ami-sdm, args: [-T, normalizer=english]}
+
+  # MCIF short, English audio. Samples carry their own prompt.
+  - name: mcif-chunked-asr
+    spec: configs/hf/mcif.yaml
+    slices:
+      - {task: chunked_asr, dataset_id: mcif-short-fixed-en}
+      - {task: chunked_asr, dataset_id: mcif-short-mixed-en}
+
+  # MCIF short en->de / en->it, MCIF's official COMET after re-segmentation.
+  - name: mcif-chunked-st
+    spec: configs/hf/mcif.yaml
+    post_venv: ${METRICS_VENV_PATH}
+    slices:
+      - {task: chunked_st, dataset_id: mcif-short-fixed-de, post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}
+      - {task: chunked_st, dataset_id: mcif-short-fixed-it, post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}
+      - {task: chunked_st, dataset_id: mcif-short-mixed-de, post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}
+      - {task: chunked_st, dataset_id: mcif-short-mixed-it, post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}

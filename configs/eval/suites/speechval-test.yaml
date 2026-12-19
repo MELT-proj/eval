@@ -29,13 +29,13 @@ benchmarks:
     needs_instruction: true
     slices:
       # `time`: SLURM wall clock; Qwen3-Omni needs ~1h15 here, past the 1h10 default cap.
-      - {task: asr, dataset_id: librispeech-test-clean, time: "02:00:00"}
+      - {task: asr, dataset_id: librispeech-test-clean, time: "02:00:00", args: [-T, normalizer=english]}
 
   - name: librispeech-test-other
     frozen_set: ${LIBRISPEECH_TEST_SET}
     needs_instruction: true
     slices:
-      - {task: asr, dataset_id: librispeech-test-other, time: "02:00:00"}
+      - {task: asr, dataset_id: librispeech-test-other, time: "02:00:00", args: [-T, normalizer=english]}
 
   # configs/shar/voxpopuli-test.yaml. Slice ids are the spec's own dataset_id tags, unsuffixed
   # (`voxpopuli-<lang>`, not `voxpopuli-<lang>-test`). WER/CER use the language-agnostic `basic`
@@ -68,7 +68,7 @@ benchmarks:
     needs_instruction: true
     slices:
       - {task: asr, dataset_id: mls-nl}
-      - {task: asr, dataset_id: mls-en}
+      - {task: asr, dataset_id: mls-en, args: [-T, normalizer=english]}
       - {task: asr, dataset_id: mls-fr}
       - {task: asr, dataset_id: mls-de}
       - {task: asr, dataset_id: mls-it}

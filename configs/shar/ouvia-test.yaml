@@ -1,0 +1,18 @@
+# OUVIA (English, out-of-domain ASR): `test` split from MELT-proj on the HF Hub, in the Shar tree
+# (${LOCAL_DATASETS_DIR}/ouvia/en/test). 1,738 cuts.
+#
+# Reference: `supervisions[0].text` (`text_field: text`) -- CHECK a cut before freezing
+# (`custom.pnc_text` may be the better field). Score with `-T normalizer=english`.
+#
+# Freezing (CPU only):
+#   export LOCAL_DATASETS_DIR=/mnt/scratch-nyx/giuseppe/melt/melt-data/shar
+#   PYTHONPATH=. melteval freeze configs/shar/ouvia-test.yaml -o <frozen>/ouvia-test
+#   export OUVIA_TEST_SET=<frozen>/ouvia-test
+name: ouvia-test
+seed: 0
+
+input_cfg:
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/ouvia/en/test
+    text_field: text
+    tags: {task: asr, lang: en, dataset_id: ouvia-en}

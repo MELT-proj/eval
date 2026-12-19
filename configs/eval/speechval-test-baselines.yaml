@@ -14,21 +14,23 @@
 name: speechval-test-baselines
 output_dir: ${EVAL_ROOT}/speechval-test-baselines
 
-# in case they are run, but not considered as baselines v1
-table_exclude: [qwen2-audio-7b-instruct]
+# Qwen2-Audio is no longer a baseline here (commented out, not deleted: the provider
+# `melt/hf/qwen2_audio` still exists). Uncomment this entry and `table_exclude` to run it again.
+# # in case they are run, but not considered as baselines v1
+# table_exclude: [qwen2-audio-7b-instruct]
 
 models:
-  - name: qwen2-audio-7b-instruct
-    model: melt/hf/qwen2_audio
-    # 30 s window: clips over it are rejected per sample, not fatal. MCIF's
-    # long track is whole talks, so it cannot be read at all.
-    args: [-M, batch_size=8]
-    skip: [mcif-long-*]
-    instruction:
-      asr: "Transcribe this {lang} audio. Output only the transcription."
-      st: "Translate this {src_lang} audio into {tgt_lang}."
-      voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
-      voicebench_bbh: "Answer the question in the audio. Output only the answer."
+  # - name: qwen2-audio-7b-instruct
+  #   model: melt/hf/qwen2_audio
+  #   # 30 s window: clips over it are rejected per sample, not fatal. MCIF's
+  #   # long track is whole talks, so it cannot be read at all.
+  #   args: [-M, batch_size=8]
+  #   skip: [mcif-long-*]
+  #   instruction:
+  #     asr: "Transcribe this {lang} audio. Output only the transcription."
+  #     st: "Translate this {src_lang} audio into {tgt_lang}."
+  #     voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
+  #     voicebench_bbh: "Answer the question in the audio. Output only the answer."
 
   - name: qwen3-omni-30b-a3b-instruct
     model: melt/hf/qwen3_omni

@@ -131,6 +131,8 @@ guarded, exactly like the dev block.
 | `MLS_TEST_SET` | `mls-test` | 8 | 17,702 | 73.8 |
 | `FLEURS24_ASR_SET` | `fleurs24-asr-test` | 26 | 20,988 | 68.2 |
 | `FALAR_TEST_SET` | `falar-test` | 1 (pt) | 16,376 | 100.6 |
+| `ITALIC_TEST_SET` | `italic-test` (OOD suite) | 3 (it) | 5,668 | - |
+| `OUVIA_TEST_SET` | `ouvia-test` (OOD suite) | 1 (en) | 1,738 | - |
 | `FLEURS24_ST_XEN_SET` | `fleurs24-st-xen-test` | 25 (incl. ru/uk) | 20,341 | 66.4 |
 | `FLEURS24_ST_ENX_SET` | `fleurs24-st-enx-test` | 25 (incl. ru/uk) | 15,703 | 43.0 |
 | `COVOST2_SET` | `covost2-test` | 36 | 329,103 | 520.7 |
