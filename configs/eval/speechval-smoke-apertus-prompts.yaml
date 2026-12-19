@@ -1,0 +1,66 @@
+# Apertus prompt diagnostic, NOT a campaign. Three prompts on the same slices,
+# 5 samples each (run with --limit 5), to find out why our ST numbers are near
+# zero while the technical report (arXiv 2610.15542, section 5.6) reports
+# CoVoST2 en->zh BLEU 15.3 for the same checkpoint.
+#
+#   python scripts/evaluate.py plan configs/eval/speechval-smoke-apertus-prompts.yaml --site bocconi
+#   python scripts/evaluate.py run  configs/eval/speechval-smoke-apertus-prompts.yaml --site bocconi \
+#     --limit 5 --wait
+#
+# Conditions:
+#   apertus-ours    our campaign instruction (the one the current logs used)
+#   apertus-authors the authors' own evaluation instruction, from their LMMs-Eval
+#                   fork: FLEURS "Please recognize the speech and only output the
+#                   recognized content:"; CoVoST2 "Translate the speech into
+#                   {tgt_lang} and only output the translation:" (their published
+#                   run is en->zh only, and our main suite drops zh)
+#   apertus-tags    the training-data task tokens (<|stt_transcribe|>,
+#                   <|stt_translate|>) that the Swiss AI audio repos document;
+#                   the technical report does not use them as evaluation prompts,
+#                   so this is the hypothesis test, not the reference
+#
+# Slices: FLEURS-ASR en, CoVoST2 en->de, CoVoST2 en->zh. en->zh is here on
+# purpose even though the campaign suite removed it: it is the only ST direction
+# with a published Apertus number to compare against.
+
+name: speechval-smoke-apertus-prompts
+output_dir: ${EVAL_ROOT}/speechval-smoke-apertus-prompts
+
+models:
+  - name: apertus-ours
+    model: melt/hf/apertus
+    venv: ${APERTUS_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+
+  - name: apertus-authors
+    model: melt/hf/apertus
+    venv: ${APERTUS_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Please recognize the speech and only output the recognized content:"
+      st: "Translate the speech into {tgt_lang} and only output the translation:"
+
+  - name: apertus-tags
+    model: melt/hf/apertus
+    venv: ${APERTUS_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "<|stt_transcribe|>"
+      st: "<|stt_translate|>"
+
+benchmarks:
+  - name: fleurs24-asr-test
+    frozen_set: ${FLEURS24_ASR_SET}
+    needs_instruction: true
+    slices:
+      - {task: asr, lang: en, time: "00:30:00"}
+
+  - name: covost2-enx-test
+    frozen_set: ${COVOST2_SET}
+    needs_instruction: true
+    slices:
+      - {task: st, dataset_id: covost2-en_de, time: "00:30:00"}
+      - {task: st, dataset_id: covost2-en_zh, time: "00:30:00"}

@@ -1,0 +1,32 @@
+# Validation run, NOT a campaign: does the authors' LMMs-Eval ST instruction
+# reproduce the CoVoST2 en->zh BLEU 15.3 reported for Apertus 1.5 8B in
+# arXiv 2610.15542 section 5.6?
+#
+# The 5-sample prompt smoke gave 1.7 BLEU with this instruction, but five short
+# clips cannot be compared with a full-test corpus BLEU. 1,000 samples of the
+# en->zh slice (the one direction with a published number; the campaign suite
+# drops zh) is a stable enough estimate to tell whether our pipeline and data
+# agree with the report.
+#
+#   python scripts/evaluate.py plan configs/eval/speechval-apertus-enzh-check.yaml --site bocconi
+#   python scripts/evaluate.py run  configs/eval/speechval-apertus-enzh-check.yaml --site bocconi \
+#     --limit 1000 --wait
+
+name: speechval-apertus-enzh-check
+output_dir: ${EVAL_ROOT}/speechval-apertus-enzh-check
+
+models:
+  - name: apertus-authors-check
+    model: melt/hf/apertus
+    venv: ${APERTUS_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Please recognize the speech and only output the recognized content:"
+      st: "Translate the speech into {tgt_lang} and only output the translation:"
+
+benchmarks:
+  - name: covost2-enx-test
+    frozen_set: ${COVOST2_SET}
+    needs_instruction: true
+    slices:
+      - {task: st, dataset_id: covost2-en_zh, time: "04:00:00"}

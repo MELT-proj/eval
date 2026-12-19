@@ -105,6 +105,8 @@ benchmarks:
       - {task: asr, lang: sk, time: "01:00:00"}
       - {task: asr, lang: sl, time: "01:00:00"}
       - {task: asr, lang: sv, time: "01:00:00"}
+      - {task: asr, lang: ru, time: "01:00:00"}
+      - {task: asr, lang: uk, time: "01:00:00"}
 
   # --- ST -----------------------------------------------------------------
   # configs/shar/fleurs24-st-xen-test.yaml: full FLEURS test audio, X->en,
@@ -138,6 +140,8 @@ benchmarks:
       - {task: st, dataset_id: fleurs-sk_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
       - {task: st, dataset_id: fleurs-sl_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
       - {task: st, dataset_id: fleurs-sv_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-ru_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
+      - {task: st, dataset_id: fleurs-uk_en, time: "01:00:00", post_scorers: [melteval/rescore.py@metricx_scorer]}  # fmt: skip
 
   # configs/shar/fleurs24-st-enx-test.yaml: the same English test audio into
   # each of the 23 targets. A target lacks some sentences; the difference is

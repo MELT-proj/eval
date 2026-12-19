@@ -15,7 +15,7 @@ name: speechval-test-baselines
 output_dir: ${EVAL_ROOT}/speechval-test-baselines
 
 # in case they are run, but not considered as baselines v1
-table_exclude: [qwen2-audio-7b-instruct, gemma-4-e4b-it]
+table_exclude: [qwen2-audio-7b-instruct]
 
 models:
   - name: qwen2-audio-7b-instruct
@@ -76,13 +76,35 @@ models:
       audio_mcq: "Focus on the audio clips and instruction. Choose one of the options without any explanation."
 
 
+  # Apertus 1.5 (swiss-ai/Apertus-v1.5-8B). The authors' evaluation instructions
+  # come from their LMMs-Eval fork (technical report arXiv 2610.15542 Sec. 5.6):
+  #   ST  "Translate the speech into {tgt_lang} and only output the translation:"
+  #   ASR "Please recognize the speech and only output the recognized content:"
+  # The `<|stt_transcribe|>` / `<|stt_translate|>` tokens in their audio repos are
+  # the training-data task format, not eval prompts: through this chat template
+  # they make the model paraphrase (98% WER on the smoke) or answer like a chat
+  # assistant (0.0 BLEU). ASR keeps the campaign's sentence because it reproduces
+  # the report's FLEURS WER (it 7.7 vs 7.6, es 9.1 vs 8.7, pl 48.2 vs 43.9) and
+  # beat their exact FLEURS prompt on a 5-sample smoke (14.4% vs 24.0%). With
+  # their ST instruction a 50-sample en->zh check gave 9.2 BLEU against the
+  # report's 15.3 on the full test set.
+  # ST scope: the released audio-translation data is X->English only (24 EU + 5
+  # Indian languages), and their one published non-English-target ST number is
+  # CoVoST2 en->zh (zh is out of this suite). So en->X and X->X are `n/a`.
+  # No language filter for ASR: the audio training data covers 70+ languages,
+  # including the EU-24 and ru/uk; the card lists no audio language subset.
   - name: apertus-1.5-8b
     model: melt/hf/apertus
     venv: ${APERTUS_VENV_PATH}
     args: [-M, batch_size=8]
+    skip:
+      - fleurs24-st-enx-test
+      - covost2-enx-test
+      - europarl-st-enx-test
+      - europarl-st-multilingual-test
     instruction:
       asr: "Transcribe this {lang} audio. Output only the transcription."
-      st: "Translate this {src_lang} audio into {tgt_lang}."
+      st: "Translate the speech into {tgt_lang} and only output the translation:"
       voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
       voicebench_bbh: "Answer the question in the audio. Output only the answer."
 
@@ -138,6 +160,8 @@ models:
       - fleurs-sk_en
       - fleurs-sl_en
       - fleurs-sv_en
+      - fleurs-ru_en
+      - fleurs-uk_en
       - fleurs-en_bg
       - fleurs-en_cs
       - fleurs-en_da
@@ -263,10 +287,11 @@ models:
       - voxpopuli-lt
 
   # Canary-1b-v2: NeMo AED. The instruction is a three-field spec, not a prompt.
-  # It transcribes its 23 languages and translates to/from English only.
+  # It transcribes its 25 languages (the 23 EU languages it covers plus ru/uk)
+  # and translates to/from English only.
   - name: canary-1b-v2
     model: melt/hf/canary
-    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, sk, sl, sv]
+    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, sk, sl, sv, ru, uk]
     args: [-M, batch_size=16]
     skip:
       - mcif-asr
@@ -282,7 +307,6 @@ models:
       - covost2-fa_en
       - covost2-id_en
       - covost2-mn_en
-      - covost2-ru_en
       - covost2-ta_en
       - covost2-en_ca
       - covost2-en_cy
@@ -306,6 +330,21 @@ models:
     languages: [en, es, fr, pt, hi, de, nl, it]
     args: [-M, batch_size=8]
     instruction_override: true
+    # VoxPopuli slices carry only a dataset_id, so `languages:` cannot filter
+    # them: name the ten locales outside the card's eight explicitly. Their logs
+    # from the first pass stay on disk; the table reads `n/a`, and `plan` skips
+    # them, so nothing is re-run with a language code the model does not claim.
+    skip:
+      - voxpopuli-cs
+      - voxpopuli-et
+      - voxpopuli-fi
+      - voxpopuli-hr
+      - voxpopuli-hu
+      - voxpopuli-lt
+      - voxpopuli-pl
+      - voxpopuli-ro
+      - voxpopuli-sk
+      - voxpopuli-sl
     instruction:
       asr: "transcribe|{lang_code}"
       st: "Translate this {src_lang} audio into {tgt_lang}."
@@ -320,10 +359,49 @@ models:
   - name: azeros
     model: melt/hf/azeros
     venv: ${AZEROS_VENV_PATH}
-    # `strict=false` for the first load: the checkpoint excludes the LLM and the two encoders (`exclude_from_checkpoint`), which Auden then loads from their
-    # own subfolders with strict=True. Loading with strict=True fails on those keys
+    # `strict=false` for the first load: the checkpoint excludes the LLM and the
+    # two encoders (`exclude_from_checkpoint`), which Auden then loads from their
+    # own subfolders with strict=True; strict=True fails on those keys, which is
+    # what every 20 Nov attempt did.
+    # Transcription is clean in English (smoke: 0.6 % WER on five LibriSpeech
+    # clips; VoxPopuli 8.6 %, MLS 7.9 %) and multiple choice is well above
+    # chance (0.39-0.71 per slice). Outside English the model answers about the
+    # audio instead of transcribing it ("Transcription: 'Czech audio
+    # transcription is required...'"), 90-150 % WER with 20-50 % preamble rate:
+    # its card claims no languages, but the model is English/Chinese only, so
+    # every other locale is `n/a` rather than a meaningless row. Translation is
+    # out for the same reason (BLEU 0.96 on the CoVoST smoke).
     args: [-M, batch_size=8, -M, strict=false]
-    skip: [mcif-long-*]
+    # FLEURS and MLS declare `lang`, so `languages:` filters them; VoxPopuli
+    # and MCIF SFP carry only a dataset_id, so their non-en locales are named.
+    languages: [en, zh]
+    skip:
+      - mcif-long-*
+      - fleurs24-st-xen-test
+      - fleurs24-st-enx-test
+      - covost2-xen-test
+      - covost2-enx-test
+      - europarl-st-xen-test
+      - europarl-st-enx-test
+      - europarl-st-multilingual-test
+      - mcif-st
+      - mcif-short-fixed-de
+      - mcif-short-fixed-it
+      - voxpopuli-cs
+      - voxpopuli-de
+      - voxpopuli-es
+      - voxpopuli-et
+      - voxpopuli-fi
+      - voxpopuli-fr
+      - voxpopuli-hr
+      - voxpopuli-hu
+      - voxpopuli-it
+      - voxpopuli-lt
+      - voxpopuli-nl
+      - voxpopuli-pl
+      - voxpopuli-ro
+      - voxpopuli-sk
+      - voxpopuli-sl
     mcq_instruction: "{question}\nThe answer could be: {options}\nPlease make your choice among A/B/C/D and do not output other texts."
     instruction:
       asr: "Transcribe this {lang} audio. Output only the transcription."

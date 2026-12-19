@@ -51,8 +51,8 @@
 # check of 20 (audio locale, English reference) pairs are in the board entry
 # and frozen_set.json.
 # JUPITER: the azeros tree has no FLEURS for el_gr, pl_pl, ro_ro, sk_sk, sl_si, sv_se; their test splits were copied from
-# the nyx tree into /e/data1/smurf4eu-data/speech/shar/fleurs, so all 23 sources are active. ru/uk (probes, not EU-24) stay
-# commented out below.
+# the nyx tree into /e/data1/smurf4eu-data/speech/shar/fleurs, so all 23 sources are active. ru/uk (probes, not EU-24) are
+# active too on Bocconi (audio copied 2026-12-15).
 name: fleurs24-st-xen-test
 seed: 0
 
@@ -195,15 +195,17 @@ input_cfg:
     reference_map: configs/refs/fleurs-en-reference-test.json
     tags: {task: st, src_lang: mt, tgt_lang: en, dataset_id: fleurs-mt_en}
 
-  #   # ru/uk: not EU-24 languages, added as named probes (see file header).
-  # - type: lhotse_shar
-  #   shar_path: ${LOCAL_DATASETS_DIR}/fleurs/ru_ru/test
-  #   source_text_field: custom.pnc_text
-  #   reference_map: configs/refs/fleurs-en-reference-test.json
-  #   tags: {task: st, src_lang: ru, tgt_lang: en, dataset_id: fleurs-ru_en}
+  # ru/uk: not EU-24 languages, appended as named probes (see file header).
+  # Keep them at the end: source_index feeds the sample_key prefix, so
+  # appending preserves every existing key.
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/fleurs/ru_ru/test
+    source_text_field: custom.pnc_text
+    reference_map: configs/refs/fleurs-en-reference-test.json
+    tags: {task: st, src_lang: ru, tgt_lang: en, dataset_id: fleurs-ru_en}
 
-  # - type: lhotse_shar
-  #   shar_path: ${LOCAL_DATASETS_DIR}/fleurs/uk_ua/test
-  #   source_text_field: custom.pnc_text
-  #   reference_map: configs/refs/fleurs-en-reference-test.json
-  #   tags: {task: st, src_lang: uk, tgt_lang: en, dataset_id: fleurs-uk_en}
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/fleurs/uk_ua/test
+    source_text_field: custom.pnc_text
+    reference_map: configs/refs/fleurs-en-reference-test.json
+    tags: {task: st, src_lang: uk, tgt_lang: en, dataset_id: fleurs-uk_en}

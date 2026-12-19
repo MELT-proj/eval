@@ -908,6 +908,10 @@ def cmd_score(args, config) -> None:
     for group in groups.values():
         print(f"\n==== score {group['label']}: {len(group['logs'])} log(s) ({group['kind']})", flush=True)
         env = {"VENV_PATH": group["venv"]} if group["venv"] else {}
+        # A scoring group grades every log of one benchmark in one job: a
+        # MetricX-24 pass over 23 CoVoST logs is hours, not the site's 70-minute
+        # default. The ceiling only bounds the job, a fast group still exits early.
+        env.setdefault("MELT_TIME", os.environ.get("MELT_SCORE_TIME", "08:00:00"))
         if group["kind"] == "vllm":
             server_venv = expand(group["judge_server_venv"]) if group["judge_server_venv"] else None
             if not server_venv or not Path(server_venv).exists():

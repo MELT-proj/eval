@@ -1,4 +1,5 @@
-# FLEURS-24 ASR test set with the 24 EU locales present on Bocconi
+# FLEURS ASR test set with the 24 EU locales present on Bocconi, plus the ru/uk
+# probe locales (appended at the end so existing sample keys do not shift)
 # The tree is already indexed (`cuts.*.jsonl` + `.idx`), so no indexing step is needed:
 #
 #   LOCAL_DATASETS_DIR=$HOME/data/smurf/azeros-indexed \
@@ -130,3 +131,16 @@ input_cfg:
     shar_path: ${LOCAL_DATASETS_DIR}/fleurs/sv_se/test
     text_field: custom.pnc_text
     tags: {task: asr, lang: sv, dataset_id: fleurs}
+
+  # ru/uk: not EU-24 languages, appended as named probes (same convention as
+  # the general fleurs24-asr-test.yaml). Keep them at the end: source_index
+  # feeds the sample_key prefix, so appending preserves every existing key.
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/fleurs/ru_ru/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: ru, dataset_id: fleurs}
+
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/fleurs/uk_ua/test
+    text_field: custom.pnc_text
+    tags: {task: asr, lang: uk, dataset_id: fleurs}

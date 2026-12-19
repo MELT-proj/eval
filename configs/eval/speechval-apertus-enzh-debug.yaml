@@ -1,0 +1,27 @@
+# Quick signal for the en->zh question, NOT a campaign: same authors' LMMs-Eval
+# instruction as speechval-apertus-enzh-check.yaml, but 50 samples on the
+# 15-minute debug QOS, so it starts ahead of the normal queue as soon as any
+# GPU frees. The 1,000-sample job stays queued for the exact number.
+#
+#   MELT_PARTITION=debug_gpuh200 MELT_QOS=debug \
+#     python scripts/evaluate.py run configs/eval/speechval-apertus-enzh-debug.yaml \
+#     --site bocconi --limit 50 --wait
+
+name: speechval-apertus-enzh-debug
+output_dir: ${EVAL_ROOT}/speechval-apertus-enzh-debug
+
+models:
+  - name: apertus-authors-debug
+    model: melt/hf/apertus
+    venv: ${APERTUS_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Please recognize the speech and only output the recognized content:"
+      st: "Translate the speech into {tgt_lang} and only output the translation:"
+
+benchmarks:
+  - name: covost2-enx-test
+    frozen_set: ${COVOST2_SET}
+    needs_instruction: true
+    slices:
+      - {task: st, dataset_id: covost2-en_zh, time: "00:15:00"}

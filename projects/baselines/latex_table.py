@@ -317,10 +317,14 @@ def paper_table(
                 )
                 values = []
                 for model in columns:
-                    if (model, prefix, slice_name) in cells:
-                        values.append(_number(cells[(model, prefix, slice_name)], unit))
-                    elif coverage is not None and coverage.supported(model, prefix, dataset_id, row_lang) is False:
+                    if coverage is not None and coverage.supported(model, prefix, dataset_id, row_lang) is False:
+                        # The config says this slice is not run for this model
+                        # (`skip:` or its `languages:` list). That rule wins over a
+                        # stray log -- e.g. a language beyond Voxtral's eight --
+                        # so the cell reads `n/a`, not a number nobody should compare.
                         values.append("n/a")
+                    elif (model, prefix, slice_name) in cells:
+                        values.append(_number(cells[(model, prefix, slice_name)], unit))
                     else:
                         values.append("--")
                 lines.append(
