@@ -153,6 +153,28 @@ class TestPlan:
             a.startswith("instruction=") for a in jobs["qwen", "audio_mcq-air-bench-foundation-speech"].args
         )
 
+    def test_instruction_override_feeds_the_entry_instruction_to_promptful_benchmarks(self, tmp_path):
+        """MCIF ships chat prompts; a model whose input is a fixed spec overrides them."""
+        config = _config(tmp_path)
+        config["models"].append(
+            {
+                "name": "canary",
+                "model": "melt/hf/canary",
+                "instruction_override": True,
+                "instruction": {"chunked_asr": "asr|{lang_code}|{lang_code}"},
+            }
+        )
+        jobs, _ = evaluate.plan(config)
+        jobs = {(job.model_name, job.slice): job for job in jobs}
+        canary = jobs["canary", "chunked_asr-mcif-long-fixed-en"]
+        assert 'instruction="asr|{lang_code}|{lang_code}"' in canary.args
+        assert "instruction_override=true" in canary.args
+        # Without the flag the corpus prompt is used as shipped, and nothing is passed.
+        desta = jobs["desta", "chunked_asr-mcif-long-fixed-en"]
+        assert not any(
+            a.startswith("instruction=") or a.startswith("instruction_override=") for a in desta.args
+        )
+
     def test_a_system_prompt_is_a_model_argument_per_task_with_a_default(self, tmp_path):
         """Only a model entry with `system:` gets one; a task not listed falls back to `default`."""
         jobs, _ = _jobs(tmp_path)
@@ -323,12 +345,23 @@ class TestSuite:
         return config_file
 
     def test_a_suite_path_is_read_from_the_repo_root(self, tmp_path):
-        config = evaluate.load_config(self._write(tmp_path, "configs/eval/suites/v1.yaml"), None)
-        assert "voxpopuli" in [b["name"] for b in config["benchmarks"]]
+        config = evaluate.load_config(self._write(tmp_path, "configs/eval/suites/speechval-test.yaml"), None)
+        assert "voxpopuli-test" in [b["name"] for b in config["benchmarks"]]
 
     def test_an_inline_list_is_kept_as_written(self, tmp_path):
         config = evaluate.load_config(self._write(tmp_path, [{"name": "a", "slices": []}]), None)
         assert config["benchmarks"] == [{"name": "a", "slices": []}]
+
+    def test_a_list_of_suite_paths_is_concatenated_in_order(self, tmp_path):
+        import yaml
+
+        paths = []
+        for name in ("a", "b"):
+            path = tmp_path / f"{name}.yaml"
+            path.write_text(yaml.safe_dump({"benchmarks": [{"name": name, "slices": []}]}))
+            paths.append(str(path))
+        config = evaluate.load_config(self._write(tmp_path, paths), None)
+        assert [b["name"] for b in config["benchmarks"]] == ["a", "b"]
 
     def test_a_missing_suite_stops_with_its_path(self, tmp_path):
         with pytest.raises(SystemExit, match="nope.yaml"):
@@ -337,17 +370,122 @@ class TestSuite:
     def test_the_snapshot_holds_the_expanded_suite(self, tmp_path):
         import yaml
 
-        config = evaluate.load_config(self._write(tmp_path, "configs/eval/suites/v1.yaml"), None)
+        config = evaluate.load_config(self._write(tmp_path, "configs/eval/suites/speechval-test.yaml"), None)
         evaluate.snapshot_config(config)
         snapshot = yaml.safe_load((tmp_path / "out" / "config.yaml").read_text())
         assert snapshot["benchmarks"] == config["benchmarks"]
         assert not any(k.startswith("_") for k in snapshot)
 
-    @pytest.mark.parametrize("name", ["baselines-v1", "smurf-v1"])
-    def test_the_real_configs_share_the_suite(self, name, tmp_path):
+    @pytest.mark.parametrize(("name", "suite"), [("speechval-canary", "speechval-dev.yaml"),
+                                                 ("speechval-fondue-anneal-synth-test", "speechval-test.yaml")])
+    def test_the_real_configs_share_the_suite(self, name, suite, tmp_path):
         config = evaluate.load_config(ROOT / "configs" / "eval" / f"{name}.yaml", str(tmp_path))
-        suite = evaluate.load_benchmarks("configs/eval/suites/v1.yaml")
-        assert config["benchmarks"] == suite
+        assert config["benchmarks"] == evaluate.load_benchmarks(f"configs/eval/suites/{suite}")
+
+    SPEECHVAL_TEST = "configs/eval/suites/speechval-test.yaml"
+    SPEECHVAL_TEST_NAMES = [
+        "librispeech-test-clean", "librispeech-test-other", "voxpopuli-test", "mls-test",
+        "fleurs24-asr-test", "falar-test", "mcif-chunked-asr", "fleurs24-st-xen-test",
+        "fleurs24-st-enx-test", "covost2-test", "covost2-enx-test", "europarl-st-test",
+        "mcif-chunked-st", "mcif-sfp", "air-bench-chat-speech",
+    ]  # fmt: skip
+    SPEECHVAL_TEST_COUNTS = [1, 1, 16, 8, 1, 1, 2, 25, 25, 11, 5, 72, 4, 3, 1]
+
+    def _speechval_test(self, tmp_path):
+        return evaluate.load_config(self._write(tmp_path, self.SPEECHVAL_TEST), None)["benchmarks"]
+
+    @staticmethod
+    def _dataset_ids(relative):
+        import yaml
+
+        spec = yaml.safe_load((ROOT / relative).read_text(encoding="utf-8"))
+        return {source["tags"]["dataset_id"] for source in spec["input_cfg"]}
+
+    def test_speechval_test_suite_structure(self, tmp_path):
+        benchmarks = self._speechval_test(tmp_path)
+        by_name = {b["name"]: b for b in benchmarks}
+
+        assert [b["name"] for b in benchmarks] == self.SPEECHVAL_TEST_NAMES
+        assert [len(b["slices"]) for b in benchmarks] == self.SPEECHVAL_TEST_COUNTS
+        # Entire test splits: a debug run uses -T limit=N, never a shrunken source.
+        assert not [s for b in benchmarks for s in b["slices"] if "limit" in s]
+
+        without_instruction = {"mcif-chunked-asr", "mcif-chunked-st", "mcif-sfp", "air-bench-chat-speech"}
+        assert not any("needs_instruction" in by_name[name] for name in without_instruction)
+        assert all(by_name[name]["needs_instruction"] is True
+                   for name in by_name if name not in without_instruction)  # fmt: skip
+
+        # audio_chat generates but never scores without a judge (v1's own choice here).
+        assert by_name["air-bench-chat-speech"]["judge"] == "melt/hf/qwen3_omni"
+
+        assert {name: b["frozen_set"] for name, b in by_name.items() if "frozen_set" in b} == {
+            "librispeech-test-clean": "${LIBRISPEECH_TEST_SET}",
+            "librispeech-test-other": "${LIBRISPEECH_TEST_SET}",
+            "voxpopuli-test": "${VOXPOPULI_SET}",
+            "mls-test": "${MLS_TEST_SET}",
+            "fleurs24-asr-test": "${FLEURS24_ASR_SET}",
+            "falar-test": "${FALAR_TEST_SET}",
+            "fleurs24-st-xen-test": "${FLEURS24_ST_XEN_SET}",
+            "fleurs24-st-enx-test": "${FLEURS24_ST_ENX_SET}",
+            "covost2-test": "${COVOST2_SET}",
+            "covost2-enx-test": "${COVOST2_SET}",
+            "europarl-st-test": "${EUROPARL_ST_TEST_SET}",
+        }
+
+        metricx = "melteval/rescore.py@metricx_scorer"
+        for name in ("fleurs24-st-xen-test", "fleurs24-st-enx-test", "covost2-test",
+                     "covost2-enx-test", "europarl-st-test"):  # fmt: skip
+            benchmark = by_name[name]
+            assert benchmark["post_venv"] == "${METRICS_VENV_PATH}"
+            assert all(s["task"] == "st" and s["post_scorers"] == [metricx] for s in benchmark["slices"])
+
+        # MCIF scores through its own official pipeline, in the metrics venv, once, after generation.
+        for name, task, scorer in (
+            ("mcif-chunked-st", "chunked_st", "melteval/mcif_scoring.py@mcif_official_trans_scorer"),
+            ("mcif-sfp", "audio_chat", "melteval/mcif_scoring.py@mcif_official_qa_scorer"),
+        ):
+            benchmark = by_name[name]
+            assert benchmark["post_venv"] == "${METRICS_VENV_PATH}"
+            assert all(s["task"] == task and s["post_scorers"] == [scorer] for s in benchmark["slices"])
+        assert "judge" not in by_name["mcif-sfp"]
+
+    def test_speechval_test_suite_slice_ids_match_their_specs(self, tmp_path):
+        """A slice id that matches no dataset_id tag dies at dataset build (dead-job guard)."""
+        benchmarks = {b["name"]: b for b in self._speechval_test(tmp_path)}
+
+        for name in ("voxpopuli-test", "mls-test", "fleurs24-st-xen-test",
+                     "fleurs24-st-enx-test", "europarl-st-test"):  # fmt: skip
+            ids = {s["dataset_id"] for s in benchmarks[name]["slices"]}
+            assert ids == self._dataset_ids(f"configs/shar/{name}.yaml")
+
+        covost2 = self._dataset_ids("configs/shar/st-eval-campaign-v1.yaml")
+        xen = {s["dataset_id"] for s in benchmarks["covost2-test"]["slices"]}
+        enx = {s["dataset_id"] for s in benchmarks["covost2-enx-test"]["slices"]}
+        assert xen and enx and not xen & enx
+        assert xen <= {i for i in covost2 if i.endswith("_en")}
+        assert enx <= {i for i in covost2 if i.startswith("covost2-en_")}
+
+        for name, spec in (("librispeech-test-clean", "configs/shar/librispeech-test.yaml"),
+                           ("librispeech-test-other", "configs/shar/librispeech-test.yaml")):  # fmt: skip
+            assert {s["dataset_id"] for s in benchmarks[name]["slices"]} <= self._dataset_ids(spec)
+
+        # Language scope: official EU-24 languages plus the ru/uk probes. CoVoST2 offers
+        # ar ca cy fa id ja mn ta tr zh as well; those slices must not come back.
+        eu24_ru_uk = {
+            "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "ga", "it",
+            "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
+        }  # fmt: skip
+        for name in ("covost2-test", "covost2-enx-test"):
+            for slice_ in benchmarks[name]["slices"]:
+                src, tgt = slice_["dataset_id"].removeprefix("covost2-").split("_")
+                assert src in eu24_ru_uk and tgt in eu24_ru_uk, slice_["dataset_id"]
+
+        mcif = self._dataset_ids("configs/hf/mcif.yaml")
+        for name in ("mcif-chunked-asr", "mcif-chunked-st", "mcif-sfp"):
+            assert {s["dataset_id"] for s in benchmarks[name]["slices"]} <= mcif
+        assert {s["dataset_id"] for s in benchmarks["air-bench-chat-speech"]["slices"]} <= self._dataset_ids(
+            "configs/hf/air-bench.yaml"
+        )
 
 
 class TestResolveJudge:
@@ -805,3 +943,15 @@ def test_voicebench_campaigns_take_the_checkpoint_from_the_environment():
         assert len(config["models"]) == 1
         assert config["models"][0]["name"] == "smurf"
         assert config["models"][0]["model"] == "smurf/${SMURF_CHECKPOINT}"
+
+
+def test_benchmarks_can_be_a_list_of_suites(tmp_path):
+    """Two suite paths are read in order and concatenated (the dev partition's two suites)."""
+    first = tmp_path / "first.yaml"
+    first.write_text("benchmarks:\n  - {name: LibriSpeech}\n")
+    second = tmp_path / "second.yaml"
+    second.write_text("benchmarks:\n  - {name: PolySpeech}\n")
+    assert [b["name"] for b in evaluate.load_benchmarks([str(first), str(second)])] == [
+        "LibriSpeech",
+        "PolySpeech",
+    ]

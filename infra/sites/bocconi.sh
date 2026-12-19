@@ -87,13 +87,15 @@ export AZEROS_INDEXED_DIR="${AZEROS_INDEXED_DIR:-$HOME/data/smurf/azeros-indexed
 export LOCAL_DATASETS_DIR="${LOCAL_DATASETS_DIR:-$HOME/data/smurf/shar}"
 export FROZEN_ROOT="${FROZEN_ROOT:-/scratch/${USER}/frozen/speechval-test}"
 # One per local-Shar benchmark of configs/eval/suites/speechval-test.yaml.
+export LIBRISPEECH_TEST_SET="${LIBRISPEECH_TEST_SET:-$FROZEN_ROOT/librispeech-test}"
 export VOXPOPULI_SET="${VOXPOPULI_SET:-$FROZEN_ROOT/voxpopuli-test}"
-export MLS_SET="${MLS_SET:-$FROZEN_ROOT/mls-test}"
+export MLS_TEST_SET="${MLS_TEST_SET:-$FROZEN_ROOT/mls-test}"
 export FLEURS24_ASR_SET="${FLEURS24_ASR_SET:-$FROZEN_ROOT/fleurs24-asr-test}"
+export FALAR_TEST_SET="${FALAR_TEST_SET:-$FROZEN_ROOT/falar-test}"
 export FLEURS24_ST_XEN_SET="${FLEURS24_ST_XEN_SET:-$FROZEN_ROOT/fleurs24-st-xen-test}"
 export FLEURS24_ST_ENX_SET="${FLEURS24_ST_ENX_SET:-$FROZEN_ROOT/fleurs24-st-enx-test}"
 export COVOST2_SET="${COVOST2_SET:-$FROZEN_ROOT/covost2-test}"
-export EUROPARL_ST_SET="${EUROPARL_ST_SET:-$FROZEN_ROOT/europarl-st-test}"
+export EUROPARL_ST_TEST_SET="${EUROPARL_ST_TEST_SET:-$FROZEN_ROOT/europarl-st-test}"
 export TMPDIR="${TMPDIR:-$HOME/scratch/triton-eval}"
 export TRITON_CACHE_DIR="${TRITON_CACHE_DIR:-$TMPDIR}"
 

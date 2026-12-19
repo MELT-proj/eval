@@ -1,0 +1,73 @@
+# Fondue anneal, first family ("synth"): checkpoints 56000+ from
+# /mnt/scratch-nyx/giuseppe/fondue-anneal-keep (Arm A anneal + FalAR +
+# SpeechBlocks-Synth-v1, `Fondue-anneal-synth.yaml`). Same architecture, prompt
+# and eval format as the constant-phase campaign (speechval-fondue), so the
+# numbers join that series. Step N here is a different model from step N of
+# the no-synth family (speechval-fondue-anneal-nosynth): never pool the two.
+#
+# The checkpoints are HF-format MELT directories saved without the processor
+# and without a training_config.yaml beside them, so both come from the run
+# output:
+#   processor:         /mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/processor
+#   training_config:   /mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/training_config.yaml
+# melt_prompt reads the format from there (chatml, chat template applied), which
+# is what the run trained with; never infer it.
+#
+# This file holds the seed entry (step 56000); the scheduler adds the rest:
+#   MELT_FONDUE_CONFIG=$EVAL_ROOT/speechval-fondue-anneal-synth/campaign.yaml \
+#   MELT_FONDUE_CKPT_ROOT=/mnt/scratch-nyx/giuseppe/fondue-anneal-keep \
+#   MELT_MODEL_PREFIX=fondue-anneal-synth scripts/fondue_checkpoint.sh <step>
+# and scripts/fondue_anneal_battery.sh drives the whole battery. The scheduler
+# edits campaign.yaml, not config.yaml: evaluate.py rewrites
+# <output_dir>/config.yaml as its own snapshot, and the input the scheduler
+# edits must never be the file evaluate.py truncates mid-run.
+
+name: speechval-fondue-anneal-synth
+output_dir: ${EVAL_ROOT}/speechval-fondue-anneal-synth
+
+models:
+  - name: fondue-anneal-synth-step-56000
+    model: melt//mnt/scratch-nyx/giuseppe/fondue-anneal-keep/checkpoint-56000
+    # MoE audio adapter: needs the `main` training checkout, layered over the
+    # melteval venv by this shim (the installed melt is older and rejects `moe`).
+    venv: /mnt/scratch-artemis/giuseppe/melt-data/pyextras/melt-main/activate
+    args: &fondue_args
+      - -M
+      - batch_size=8
+      - -M
+      - processor=/mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/processor
+      - -T
+      - format_config=/mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/eval_format.yaml
+      - -T
+      - tokenizer=/mnt/scratch-nyx/giuseppe/melt/outputs-fondue/Fondue/processor
+
+benchmarks: configs/eval/suites/speechval-dev.yaml
+
+skip:
+  - fleurs-ga_en-dev
+  - fleurs-en_ga-dev
+  - covost2-ar_en-dev
+  - covost2-ca_en-dev
+  - covost2-cy_en-dev
+  - covost2-fa_en-dev
+  - covost2-id_en-dev
+  - covost2-ja_en-dev
+  - covost2-mn_en-dev
+  - covost2-ta_en-dev
+  - covost2-tr_en-dev
+  - covost2-zh_en-dev
+  - covost2-en_ar-dev
+  - covost2-en_ca-dev
+  - covost2-en_cy-dev
+  - covost2-en_fa-dev
+  - covost2-en_id-dev
+  - covost2-en_ja-dev
+  - covost2-en_mn-dev
+  - covost2-en_ta-dev
+  - covost2-en_tr-dev
+  - covost2-en_zh-dev
+
+pack:
+  time: "03:00:00"
+  max_slices: 200
+  gpus: 1

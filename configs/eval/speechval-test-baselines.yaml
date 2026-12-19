@@ -48,14 +48,14 @@ models:
       st: [-M, task=translate]
     skip:
       - air-bench-chat-speech
-      - mcif-asr
-      - mcif-st
+      - mcif-chunked-asr
+      - mcif-chunked-st
       - mcif-sfp
       - voicebench-programmatic
       - fleurs24-st-enx-test
       - covost2-enx-test
-      - europarl-st-enx-test
-      - europarl-st-multilingual-test
+      - "europarl-st-??_[!e]*"
+      - "europarl-st-??_es"
 
   - name: desta2.5-audio
     model: melt/hf/desta25
@@ -100,8 +100,8 @@ models:
     skip:
       - fleurs24-st-enx-test
       - covost2-enx-test
-      - europarl-st-enx-test
-      - europarl-st-multilingual-test
+      - "europarl-st-??_[!e]*"
+      - "europarl-st-??_es"
     instruction:
       asr: "Transcribe this {lang} audio. Output only the transcription."
       st: "Translate the speech into {tgt_lang} and only output the translation:"
@@ -208,7 +208,9 @@ models:
       - europarl-st-en_pl
       - europarl-st-en_ro
       - europarl-st-en_nl
-      - europarl-st-multilingual-test
+      - "europarl-st-[!e]?_[!e]*"
+      - "europarl-st-[!e]?_es"
+      - "europarl-st-es_[!e]*"
       - mcif-short-fixed-zh
       - mcif-short-mixed-zh
       - mcif-long-fixed-zh
@@ -266,13 +268,11 @@ models:
     skip:
       - fleurs24-st-xen-test
       - fleurs24-st-enx-test
-      - covost2-xen-test
+      - covost2-test
       - covost2-enx-test
-      - europarl-st-xen-test
-      - europarl-st-enx-test
-      - europarl-st-multilingual-test
-      - mcif-asr
-      - mcif-st
+      - europarl-st-test
+      - mcif-chunked-asr
+      - mcif-chunked-st
       - mcif-sfp
       - air-bench-chat-speech
       - voicebench-programmatic
@@ -294,12 +294,14 @@ models:
     languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, sk, sl, sv, ru, uk]
     args: [-M, batch_size=16]
     skip:
-      - mcif-asr
-      - mcif-st
+      - mcif-chunked-asr
+      - mcif-chunked-st
       - mcif-sfp
       - air-bench-chat-speech
       - voicebench-programmatic
-      - europarl-st-multilingual-test
+      - "europarl-st-[!e]?_[!e]*"
+      - "europarl-st-[!e]?_es"
+      - "europarl-st-es_[!e]*"
       - fleurs-ga_en
       - fleurs-en_ga
       - covost2-ca_en
@@ -335,6 +337,7 @@ models:
     # from the first pass stay on disk; the table reads `n/a`, and `plan` skips
     # them, so nothing is re-run with a language code the model does not claim.
     skip:
+      - mls-pl
       - voxpopuli-cs
       - voxpopuli-et
       - voxpopuli-fi
@@ -372,19 +375,26 @@ models:
     # every other locale is `n/a` rather than a meaningless row. Translation is
     # out for the same reason (BLEU 0.96 on the CoVoST smoke).
     args: [-M, batch_size=8, -M, strict=false]
-    # FLEURS and MLS declare `lang`, so `languages:` filters them; VoxPopuli
-    # and MCIF SFP carry only a dataset_id, so their non-en locales are named.
+    # The suite's slices for MLS, VoxPopuli and MCIF SFP carry only a dataset_id,
+    # so `languages:` cannot filter them and their non-en locales are named.
+    # FLEURS ASR is one pooled slice: it runs whole, per-language numbers come from
+    # the scorer's groups.
     languages: [en, zh]
     skip:
+      - mls-nl
+      - mls-fr
+      - mls-de
+      - mls-it
+      - mls-pl
+      - mls-pt
+      - mls-es
       - mcif-long-*
       - fleurs24-st-xen-test
       - fleurs24-st-enx-test
-      - covost2-xen-test
+      - covost2-test
       - covost2-enx-test
-      - europarl-st-xen-test
-      - europarl-st-enx-test
-      - europarl-st-multilingual-test
-      - mcif-st
+      - europarl-st-test
+      - mcif-chunked-st
       - mcif-short-fixed-de
       - mcif-short-fixed-it
       - voxpopuli-cs

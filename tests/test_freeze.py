@@ -327,23 +327,35 @@ class TestSpeechvalDevSpecs:
         assert [s["shar_path"].replace("/test", "/dev") for s in test] == [s["shar_path"] for s in dev]
         assert all("max_samples" not in s for s in test)
 
-    def test_covost_suites_run_every_dev_and_test_direction(self):
+    SCOPE_XEN = ["de", "es", "et", "fr", "it", "lv", "nl", "pt", "ru", "sl", "sv"]
+    SCOPE_ENX = ["de", "et", "lv", "sl", "sv"]
+    EU24_RU_UK = {
+        "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "ga", "it",
+        "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
+    }  # fmt: skip
+
+    def test_covost_suites_stay_within_the_language_scope(self):
+        """The speechval suites run official EU-24 + ru/uk, not every direction the corpus carries."""
         import yaml
 
-        for path, suffix, names in (
-            ("speechval-dev.yaml", "-dev", ("covost2-dev", "covost2-enx-dev")),
-            ("v1.yaml", "", ("covost2", "covost2-enx")),
-        ):
-            suite = yaml.safe_load((self.ROOT / "configs/eval/suites" / path).read_text())["benchmarks"]
-            by_name = {b["name"]: {sl.get("dataset_id") for sl in b["slices"]} for b in suite}
-            assert by_name[names[0]] == {f"covost2-{x}_en{suffix}" for x in self.COVOST_XEN}
-            assert by_name[names[1]] == {f"covost2-en_{x}{suffix}" for x in self.COVOST_ENX}
+        suite = yaml.safe_load(
+            (self.ROOT / "configs/eval/suites/speechval-dev.yaml").read_text()
+        )["benchmarks"]
+        by_name = {b["name"]: {sl["dataset_id"] for sl in b["slices"]} for b in suite}
+        assert by_name["covost2-dev"] == {f"covost2-{x}_en-dev" for x in self.SCOPE_XEN}
+        assert by_name["covost2-enx-dev"] == {f"covost2-en_{x}-dev" for x in self.SCOPE_ENX}
+        for name in ("covost2-dev", "covost2-enx-dev"):
+            for dataset_id in by_name[name]:
+                src, tgt = dataset_id.removeprefix("covost2-").removesuffix("-dev").split("_")
+                assert src in self.EU24_RU_UK and tgt in self.EU24_RU_UK, dataset_id
 
-    def test_fleurs_xen_test_has_all_23_locales(self, monkeypatch):
+    def test_fleurs_xen_test_mirrors_the_dev_full_spec_on_the_eu_locales(self, monkeypatch):
+        """The 23 EU sources the dev suite runs reappear in the test spec; ru/uk are test-only probes."""
         sources = self._load("fleurs24-st-xen-test.yaml", monkeypatch)
         dev = self._load("fleurs24-st-xen-dev-full.yaml", monkeypatch)
-        assert len(sources) == 23
-        assert {s["tags"]["dataset_id"] + "-dev" for s in sources} == {s["tags"]["dataset_id"] for s in dev}
+        test_ids = {s["tags"]["dataset_id"] for s in sources}
+        assert len(dev) == 23
+        assert {s["tags"]["dataset_id"].removesuffix("-dev") for s in dev} <= test_ids
 
     @pytest.mark.parametrize("c", ["clean", "other"])
     def test_librispeech_validation_mirrors_test(self, c):
@@ -367,3 +379,133 @@ class TestSpeechvalDevSpecs:
                 continue
             for sl in b["slices"]:
                 assert sl["dataset_id"] in known, sl
+
+    def test_polyspeech_dev_spec_is_the_full_spec_with_a_200_cap(self):
+        full = load_spec(self.ROOT / "configs/hf/polyspeech-100-pa_qt.yaml")
+        dev = load_spec(self.ROOT / "configs/hf/polyspeech-100-pa_qt-200.yaml")
+        assert len(full["input_cfg"]) == len(dev["input_cfg"]) == 24
+        assert [s["tags"]["dataset_id"] for s in full["input_cfg"]] == [
+            s["tags"]["dataset_id"] for s in dev["input_cfg"]
+        ]
+        for source in dev["input_cfg"]:
+            assert source["variant"] == "pa_qt"
+            assert source["max_samples"] == 200
+            assert source["seed"] == 0
+        for full_source, dev_source in zip(full["input_cfg"], dev["input_cfg"]):
+            def strip_cap(source: dict) -> dict:
+                return {k: v for k, v in source.items() if k not in ("max_samples", "seed")}
+
+            assert strip_cap(full_source) == strip_cap(dev_source)
+
+    def test_polyspeech_suite_has_one_slice_per_language(self):
+        import yaml
+
+        dev = load_spec(self.ROOT / "configs/hf/polyspeech-100-pa_qt-200.yaml")
+        suite = yaml.safe_load(
+            (self.ROOT / "configs/eval/suites/speechval-polyspeech.yaml").read_text()
+        )["benchmarks"]
+        assert len(suite) == 1
+        [bench] = suite
+        assert bench["name"] == "polyspeech-100-pa_qt-200"
+        assert bench["frozen_set"] == "${POLYSPEECH_PA_QT_SET}"
+        assert len(bench["slices"]) == 24
+        assert {s["task"] for s in bench["slices"]} == {"audio_mcq"}
+        assert len({s["dataset_id"] for s in bench["slices"]}) == 24
+        assert {s["dataset_id"] for s in bench["slices"]} == {
+            source["tags"]["dataset_id"] for source in dev["input_cfg"]
+        }
+
+    def test_polyspeech_is_not_in_the_main_dev_suite(self):
+        import yaml
+
+        suite = yaml.safe_load((self.ROOT / "configs/eval/suites/speechval-dev.yaml").read_text())["benchmarks"]
+        assert all("polyspeech" not in bench["name"].lower() for bench in suite)
+
+
+class TestSourceTextCoverage:
+    """A ``source_text_field`` that resolves to nothing is a bug, not an empty corpus."""
+
+    def test_counts_missing_source_text_and_warns_when_all_are_empty(self, tmp_path, fake_reader, caplog):
+        fake_reader.per_source = {0: [_record("a"), _record("b"), _record("c")]}
+        spec = {"name": "t", "input_cfg": [{"type": "fake", "source_text_field": "supervisions.0.text"}]}
+        with caplog.at_level("WARNING"):
+            summary = freeze(spec, tmp_path)
+        assert summary["sources"][0]["source_text_missing"] == 3
+        assert "supervisions.0.text" in caplog.text
+
+    def test_counts_partial_coverage_without_warning(self, tmp_path, fake_reader, caplog):
+        fake_reader.per_source = {0: [_record("a", source_text="hi"), _record("b")]}
+        spec = {"name": "t", "input_cfg": [{"type": "fake", "source_text_field": "custom.text"}]}
+        with caplog.at_level("WARNING"):
+            summary = freeze(spec, tmp_path)
+        assert summary["sources"][0]["source_text_missing"] == 1
+        assert "custom.text" not in caplog.text
+
+    def test_no_key_without_a_source_text_field(self, tmp_path, fake_reader):
+        fake_reader.per_source = {0: [_record("a")]}
+        summary = freeze({"name": "t", "input_cfg": [{"type": "fake"}]}, tmp_path)
+        assert "source_text_missing" not in summary["sources"][0]
+
+
+class TestSourceSpecs:
+    """The standalone test-split source specs, whose dataset_ids the test suite slices must match."""
+
+    def test_mls_test_spec(self):
+        """Eight MLS languages, one `mls-<lang>` dataset_id each, scored on custom.pnc_text."""
+        import yaml
+
+        path = Path(__file__).parent.parent / "configs" / "shar" / "mls-test.yaml"
+        spec = yaml.safe_load(path.read_text())
+        assert spec["name"] == "mls-test"
+        sources = spec["input_cfg"]
+        assert len(sources) == 8
+        assert {s["type"] for s in sources} == {"lhotse_shar"}
+        langs = ["nl", "en", "fr", "de", "it", "pl", "pt", "es"]
+        assert {s["tags"]["dataset_id"] for s in sources} == {f"mls-{lang}" for lang in langs}
+        for source in sources:
+            assert source["text_field"] == "custom.pnc_text"
+            assert source["shar_path"].endswith("/test")
+            assert source["tags"]["dataset_id"] == "mls-" + source["tags"]["lang"]
+
+    def test_fleurs_enx_test_spec(self):
+        """Twenty-three EU targets plus the ru/uk probes, all en->X ST under one dataset_id each."""
+        import yaml
+
+        root = Path(__file__).parent.parent
+        path = root / "configs" / "shar" / "fleurs24-st-enx-test.yaml"
+        spec = yaml.safe_load(path.read_text())
+        assert spec["name"] == "fleurs24-st-enx-test"
+        sources = spec["input_cfg"]
+        assert len(sources) == 25
+        dataset_ids = [s["tags"]["dataset_id"] for s in sources]
+        assert len(set(dataset_ids)) == 25
+        assert {"fleurs-en_ru", "fleurs-en_uk"} <= set(dataset_ids)
+        for source in sources:
+            language = source["tags"]["tgt_lang"]
+            assert source["type"] == "lhotse_shar"
+            assert source["reference_map"] == f"configs/refs/fleurs-{language}-reference-test.json"
+            assert (root / source["reference_map"]).is_file()
+            assert source["tags"]["task"] == "st"
+            assert source["tags"]["src_lang"] == "en"
+            assert source["tags"]["dataset_id"] == f"fleurs-en_{language}"
+            assert source["shar_path"].endswith("/test")
+
+    def test_fleurs_xen_test_spec(self):
+        """Twenty-three EU locales plus the ru/uk probes, all X->en ST under one dataset_id each."""
+        import yaml
+
+        path = Path(__file__).parent.parent / "configs" / "shar" / "fleurs24-st-xen-test.yaml"
+        spec = yaml.safe_load(path.read_text())
+        assert spec["name"] == "fleurs24-st-xen-test"
+        sources = spec["input_cfg"]
+        assert len(sources) == 25
+        dataset_ids = [s["tags"]["dataset_id"] for s in sources]
+        assert len(set(dataset_ids)) == 25
+        assert {"fleurs-ru_en", "fleurs-uk_en"} <= set(dataset_ids)
+        for source in sources:
+            assert source["type"] == "lhotse_shar"
+            assert source["reference_map"] == "configs/refs/fleurs-en-reference-test.json"
+            assert source["tags"]["task"] == "st"
+            assert source["tags"]["tgt_lang"] == "en"
+            assert source["tags"]["dataset_id"] == "fleurs-" + source["tags"]["src_lang"] + "_en"
+            assert source["shar_path"].endswith("/test")

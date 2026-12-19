@@ -495,8 +495,8 @@ inspect score path/to/log.eval \
 
 QA is `audio_chat` on every short-track `dataset_id`; SUM exists only in the
 `long` track, where `audio_chat` on `mcif-long-fixed-en` holds both QA and
-summarisation samples — the two scorers read disjoint subsets of one log. The
-suite declares both there (`configs/eval/suites/v1.yaml`).
+summarisation samples — the two scorers read disjoint subsets of one log. A
+slice can declare both.
 
 No `-S` arguments: every sample already carries which `(repo, revision,
 track, lang)` produced it, so the scorer re-downloads the exact reference file
@@ -546,8 +546,8 @@ export HF_HUB_OFFLINE=1
 
 Site-specific steps (the JUPITER metrics venv, offline caches, and a
 scoring-only campaign config for backfilling `official_trans_comet` on
-finished logs) are in
-[docs/jupiter-continuous-eval.md](docs/jupiter-continuous-eval.md#25-post-hoc-scoring).
+finished logs) live with each site's setup script; the backfill config is
+`configs/eval/baselines-comet-backfill.yaml`.
 On artemis, `infra/sites/artemis.sh` already points `METRICS_VENV_PATH` at
 `/mnt/scratch-artemis/giuseppe/venvs/metrics-eval/bin/activate`, so
 `evaluate.py score ... --site artemis` needs nothing else.

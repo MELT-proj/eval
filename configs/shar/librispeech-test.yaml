@@ -1,0 +1,29 @@
+# LibriSpeech `test` (test-clean + test-other) as a frozen set, for the same
+# reason as `librispeech-validation.yaml`: the HF `openslr/librispeech_asr`
+# script has to be prepared through `datasets` (every split of each config,
+# ~60 GB and hours of prep), and on compute nodes with HF_HUB_OFFLINE=1 the
+# Hub metadata/arrow cache has to be warmed per config first. The Lhotse tree
+# already has both test splits indexed, and freezing is metadata-only.
+#
+# The audio is the same recordings as the HF spec; `text` is the corpus
+# transcript (uppercase, as LibriSpeech ships it). Part of speechval-test:
+# `configs/eval/suites/speechval-test.yaml` reads this set.
+#
+#   melteval freeze configs/shar/librispeech-test.yaml -o <frozen>/librispeech-test
+#   export LIBRISPEECH_TEST_SET=<frozen>/librispeech-test
+#
+# Expected counts: clean 2620, other 2939 (5559 total) -- identical to the HF
+# test splits the suite used before.
+name: librispeech-test
+seed: 0
+
+input_cfg:
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/librispeech/clean/test
+    text_field: text
+    tags: {task: asr, lang: en, dataset_id: librispeech-test-clean}
+
+  - type: lhotse_shar
+    shar_path: ${LOCAL_DATASETS_DIR}/librispeech/other/test
+    text_field: text
+    tags: {task: asr, lang: en, dataset_id: librispeech-test-other}

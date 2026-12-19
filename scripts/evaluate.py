@@ -16,7 +16,7 @@ missing. On a site that sets ``MELT_PACK_GPUS`` (JUPITER: whole 4-GPU nodes), or
 with a ``pack:`` block naming ``gpus``, the pending jobs go to SLURM as packs
 instead: one job per node, one worker per GPU, the model loaded once per worker
 (see "Packs" below). The config format and the output folder are described in
-docs/running-evaluations.md; configs/eval/baselines-v1.yaml is an example.
+docs/running-evaluations.md; configs/eval/speechval-canary.yaml is an example.
 """
 
 from __future__ import annotations
@@ -148,10 +148,15 @@ def resolve_model(model: str) -> tuple[str | None, str | None]:
 
 
 def load_benchmarks(value) -> list[dict]:
-    """A config's ``benchmarks``: a list as written, or the path of a suite file holding one.
+    """A config's ``benchmarks``: a list as written, or the path(s) of a suite file.
 
-    A suite path is relative to the repo root, like every other path in a config.
+    A list of paths is read in order and concatenated, which is how a config
+    takes the union of two suites, e.g. the dev partition
+    (``speechval-dev.yaml`` + ``speechval-polyspeech.yaml``). A suite path is
+    relative to the repo root, like every other path in a config.
     """
+    if isinstance(value, list) and value and all(isinstance(item, str) for item in value):
+        return [bench for path in value for bench in load_benchmarks(path)]
     if not isinstance(value, str):
         return value
     path = Path(expand(value) or value)
@@ -303,7 +308,11 @@ def plan(
                 # needs one from the model entry -- except for MELT, whose
                 # prompt comes from the checkpoint's training config, and for
                 # a provider that ignores the prompt altogether (Whisper).
-                if bench.get("needs_instruction") and family in ("hf", "smurf") and not ignores_instruction(model):
+                # `instruction_override` supplies the entry's instruction even
+                # where the corpus ships its own (Canary's fixed
+                # `<task>|<src>|<tgt>` spec over MCIF's free-text prompts).
+                wants_instruction = bench.get("needs_instruction") or model_cfg.get("instruction_override")
+                if wants_instruction and family in ("hf", "smurf") and not ignores_instruction(model):
                     instruction = (model_cfg.get("instruction") or {}).get(task)
                     if isinstance(instruction, dict):
                         # One literal instruction per dataset_id, for a model whose environment
@@ -1029,7 +1038,7 @@ def main(argv: list[str] | None = None) -> None:
     """Parse arguments and dispatch."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=COMMANDS)
-    parser.add_argument("config", type=Path, help="Evaluation config YAML (e.g. configs/eval/baselines-v1.yaml).")
+    parser.add_argument("config", type=Path, help="Evaluation config YAML (e.g. configs/eval/speechval-canary.yaml).")
     parser.add_argument("--out", help="Output folder, instead of the config's output_dir.")
     where = parser.add_mutually_exclusive_group()
     where.add_argument("--site", help="Submit through SLURM with infra/sites/<site>.sh (also loads its variables).")

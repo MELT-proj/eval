@@ -10,6 +10,11 @@
 #   melteval freeze configs/shar/voxpopuli-test.yaml -o <frozen>/voxpopuli-test
 #   export VOXPOPULI_SET=<frozen>/voxpopuli-test
 #
+# On nyx/artemis the indexed Shar tree already holds these splits; freeze there
+# with AZEROS_INDEXED_DIR pointing at it (the paths below read that variable):
+#   AZEROS_INDEXED_DIR=/mnt/scratch-nyx/giuseppe/melt/melt-data/shar \
+#     PYTHONPATH=. melteval freeze configs/shar/voxpopuli-test.yaml -o <frozen>/voxpopuli-test
+#
 # Reference field: `text` (supervisions[0].text) in every language, not
 # `custom.pnc_text`, which comes from a PNC model and can hallucinate
 # (checked on JUPITER 2026-10-10, one shard per language):
