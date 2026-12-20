@@ -175,6 +175,38 @@ class TestPlan:
             a.startswith("instruction=") or a.startswith("instruction_override=") for a in desta.args
         )
 
+    def test_instruction_override_can_name_the_tasks_it_applies_to(self, tmp_path):
+        """Voxtral overrides MCIF's ASR prompt with `transcribe|en` but reads its chat prompts as shipped."""
+        config = _config(tmp_path)
+        config["models"].append(
+            {
+                "name": "voxtral",
+                "model": "melt/hf/voxtral",
+                "instruction_override": ["chunked_asr"],
+                "instruction": {"chunked_asr": "transcribe|{lang_code}"},
+            }
+        )
+        jobs, skipped = evaluate.plan(config)
+        jobs = {(job.model_name, job.slice): job for job in jobs}
+        asr = jobs["voxtral", "chunked_asr-mcif-long-fixed-en"]
+        assert 'instruction="transcribe|{lang_code}"' in asr.args
+        assert "instruction_override=true" in asr.args
+        # A task not listed keeps the corpus's prompt, so it needs no instruction and is not skipped.
+        chat = jobs["voxtral", "audio_chat-air-bench-chat-speech"]
+        assert not any(a.startswith("instruction=") or a.startswith("instruction_override=") for a in chat.args)
+        assert not any(line.startswith("voxtral x air-bench") for line in skipped)
+
+    def test_args_by_benchmark_reach_only_that_benchmark(self, tmp_path):
+        """A looser --fail-on-error on one pooled benchmark leaves every other slice strict."""
+        config = _config(tmp_path)
+        qwen = next(m for m in config["models"] if m["name"] == "qwen")
+        qwen["args_by_benchmark"] = {"librispeech": ["--fail-on-error", 0.5]}
+        jobs, _ = evaluate.plan(config)
+        jobs = {(job.model_name, job.slice): job for job in jobs}
+        args = jobs["qwen", "asr-librispeech-test-clean"].args
+        assert args[args.index("--fail-on-error") + 1] == "0.5"
+        assert "--fail-on-error" not in jobs["qwen", "audio_mcq-air-bench-foundation-speech"].args
+
     def test_a_system_prompt_is_a_model_argument_per_task_with_a_default(self, tmp_path):
         """Only a model entry with `system:` gets one; a task not listed falls back to `default`."""
         jobs, _ = _jobs(tmp_path)

@@ -78,12 +78,13 @@ benchmarks:
 
   # configs/shar/fleurs24-asr-test.yaml tags every language with the one flat `dataset_id: fleurs`, so
   # per-language slices cannot exist: one pooled slice, exactly as v1's `fleurs24-asr` runs it. The
-  # scorer's grouped metrics carry the per-language numbers.
+  # scorer's grouped metrics carry the per-language numbers. `english_for_en`: the English normalizer
+  # for the en samples (as on every other English ASR slice), `basic` for the other 25 languages.
   - name: fleurs24-asr-test
     frozen_set: ${FLEURS24_ASR_SET}
     needs_instruction: true
     slices:
-      - {task: asr}
+      - {task: asr, args: [-T, normalizer=english_for_en]}
 
   # FALAR Portuguese parliamentary speech, test split (configs/shar/falar-test.yaml):
   # 16,376 cuts / 100.6 h, one slice, punctuated `supervisions[0].text`,

@@ -48,6 +48,17 @@ class Qwen3ASRAPI(HFSpeechChatAPI):
 
         return AutoModelForMultimodalLM, AutoProcessor
 
+    def _reject(self, request: _Request) -> str | None:
+        """Fail a sample in a language the model lacks alone, not its whole batch.
+
+        A pooled multilingual slice (FLEURS) mixes covered and uncovered languages.
+        """
+        try:
+            parse_language(request.text)
+        except ValueError as error:
+            return str(error)
+        return super()._reject(request)
+
     def _generate_batch(self, batch: list[_Request]) -> list[str]:
         """Transcribe one batch; the language of each request is its instruction."""
         if self.text_only:

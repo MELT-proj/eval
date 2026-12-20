@@ -264,6 +264,10 @@ models:
     venv: ${COHERE_VENV_PATH}
     languages: [ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh]
     args: [-M, batch_size=8]
+    # Pooled FLEURS has 26 languages and Cohere covers 9 of them: the other 17 fail per sample
+    # ("needs its language"), so that slice tolerates up to 75% of its samples failing.
+    args_by_benchmark:
+      fleurs24-asr-test: [--fail-on-error, "0.75"]
     instruction_override: true
     instruction:
       asr: "{lang_code}"
@@ -282,6 +286,36 @@ models:
       - voxpopuli-hu
       - voxpopuli-cs
       - voxpopuli-fi
+      - voxpopuli-hr
+      - voxpopuli-sk
+      - voxpopuli-sl
+      - voxpopuli-et
+      - voxpopuli-lt
+
+  # Qwen3-ASR-1.7B: transcription only, the instruction is the ISO code (forced language). Needs
+  # transformers>=5.13 (the transformers-5 venv). No ST. MCIF ships its own prompt, hence the override.
+  # Its 28 card languages miss 10 of pooled FLEURS' 26 (bg et ga hr lt lv mt sk sl uk): those samples
+  # fail one by one ("needs its language"), so that slice tolerates up to half its samples failing,
+  # and the per-language WERs of the 16 it covers are the ones reported.
+  - name: qwen3-asr-1.7b
+    model: melt/hf/qwen3_asr
+    venv: ${MELT_VENV_PATH}
+    args: [-M, batch_size=16]
+    args_by_benchmark:
+      fleurs24-asr-test: [--fail-on-error, "0.5"]
+    instruction_override: true
+    instruction:
+      asr: "{lang_code}"
+      chunked_asr: "{lang_code}"
+    skip:
+      - fleurs24-st-xen-test
+      - fleurs24-st-enx-test
+      - covost2-test
+      - covost2-enx-test
+      - europarl-st-test
+      - mcif-chunked-st
+      - mcif-sfp
+      - air-bench-chat-speech
       - voxpopuli-hr
       - voxpopuli-sk
       - voxpopuli-sl
@@ -333,7 +367,10 @@ models:
     venv: ${VOXTRAL_VENV_PATH}
     languages: [en, es, fr, pt, hi, de, nl, it]
     args: [-M, batch_size=8]
-    instruction_override: true
+    # Override only where Voxtral needs its transcription request (`transcribe|<lang>`). With
+    # `true` it also overrode MCIF ST/SFP and AIR-Bench chat, which have no entry below, so
+    # `plan` skipped them ("no instruction for task"); they read the corpus's own prompts.
+    instruction_override: [asr, chunked_asr]
     # VoxPopuli slices carry only a dataset_id, so `languages:` cannot filter
     # them: name the ten locales outside the card's eight explicitly. Their logs
     # from the first pass stay on disk; the table reads `n/a`, and `plan` skips
@@ -352,6 +389,7 @@ models:
       - voxpopuli-sl
     instruction:
       asr: "transcribe|{lang_code}"
+      chunked_asr: "transcribe|{lang_code}"
       st: "Translate this {src_lang} audio into {tgt_lang}."
       voicebench_mcq: "Answer the multiple-choice question in the audio. Output only the letter of the correct option."
       voicebench_bbh: "Answer the question in the audio. Output only the answer."

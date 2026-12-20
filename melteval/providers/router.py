@@ -35,7 +35,7 @@ from melteval.providers.qwen2_audio import Qwen2AudioAPI
 from melteval.providers.qwen3_asr import Qwen3ASRAPI
 from melteval.providers.qwen3_omni import Qwen3OmniAPI
 from melteval.providers.voxtral import VoxtralAPI
-from melteval.providers.whisper import WhisperAPI
+from melteval.providers.whisper import WhisperAPI, WhisperLangAPI
 
 
 #: The off-the-shelf models ``melt/hf/<key>`` can name. Each class carries its
@@ -49,6 +49,7 @@ HF_MODELS: dict[str, type[BatchedSpeechAPI]] = {
     "cohere_transcribe": CohereTranscribeAPI,
     "phi4_multimodal": Phi4MultimodalAPI,
     "whisper": WhisperAPI,
+    "whisper_lang": WhisperLangAPI,
     "desta25": Desta25API,
     "apertus": ApertusAPI,
     "voxtral": VoxtralAPI,

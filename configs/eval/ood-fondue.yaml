@@ -1,0 +1,35 @@
+# Fondue anneal, "synth" family, step 67000, on the OOD suite (configs/eval/suites/ood.yaml).
+#
+# The checkpoint is MELT-proj/fondue-anneal-synth-67000 on the Hub (revision
+# dada27f614f3206571876e6e9b3022ad1c97a3a4), downloaded with its processor, tokenizer and the
+# prompt format it was trained in (format_config.yaml: ChatML, "Transcribe the following {lang}
+# audio: {audio_token}" / "Translate the following audio into {lang}: {audio_token}"). Same model as
+# configs/eval/speechval-fondue-anneal-synth-test.yaml, which reads it from artemis.
+# Paths are this monica download (model args are not variable-expanded).
+# MoE audio adapter: needs a melt from the training repo's main (the melt-tf5 venv on monica).
+#
+#   source infra/sites/monica.sh
+#   python scripts/evaluate.py plan configs/eval/ood-fondue.yaml --site monica -v
+#   python scripts/evaluate.py run  configs/eval/ood-fondue.yaml --local
+#   python scripts/evaluate.py score configs/eval/ood-fondue.yaml --local
+name: ood-fondue
+output_dir: ${EVAL_ROOT}/ood-fondue
+
+models:
+  - name: fondue-anneal-synth-step-67000
+    model: melt//data1/calvo/checkpoints/fondue-anneal-synth-67000
+    venv: ${MELT_VENV_PATH}
+    args:
+      - -M
+      - batch_size=8
+      # flash-attn is not installed on monica; sdpa is the same attention, computed by torch.
+      - -M
+      - attn_implementation=sdpa
+      - -M
+      - processor=/data1/calvo/checkpoints/fondue-anneal-synth-67000
+      - -T
+      - format_config=/data1/calvo/checkpoints/fondue-anneal-synth-67000/format_config.yaml
+      - -T
+      - tokenizer=/data1/calvo/checkpoints/fondue-anneal-synth-67000
+
+benchmarks: configs/eval/suites/ood.yaml

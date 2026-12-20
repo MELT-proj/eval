@@ -1,0 +1,19 @@
+# Whisper large-v3 on the OOD suite with the language forced per sample
+#   source infra/sites/monica.sh
+#   .venv/bin/python scripts/evaluate.py run configs/eval/ood-whisper-lang.yaml --local
+name: ood-whisper-lang
+output_dir: ${EVAL_ROOT}/ood-whisper-lang
+benchmarks: configs/eval/suites/ood.yaml
+
+models:
+  # The instruction is the ISO code, passed to generate(language=...). instruction_override makes
+  # MCIF's own free-text prompt give way to it, as for Qwen3-ASR.
+  - name: whisper-large-v3-lang
+    model: melt/hf/whisper_lang
+    args: [-M, batch_size=8]
+    instruction_override: true
+    instruction:
+      asr: "{lang_code}"
+      chunked_asr: "{lang_code}"
+    skip:
+      - mcif-chunked-st

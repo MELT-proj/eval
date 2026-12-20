@@ -2,7 +2,10 @@
 #
 # Create (or repair) every Python environment used by the SpeechVal baselines.
 #
-#   infra/setup/baselines_venvs.sh [--site bocconi] [--recreate] [--check]
+#   infra/setup/baselines_venvs.sh [--site bocconi] [--recreate] [--check] [--only LIST]
+#
+# --only takes a comma-separated subset of: main,melt,desta,apertus,azeros,phi,metrics,spm
+# (default: all), e.g. to leave an existing main venv untouched.
 #
 # The environments, and who uses them:
 #
@@ -29,9 +32,10 @@ cd "$REPO_ROOT"
 SITE="bocconi"
 RECREATE=0
 CHECK_ONLY=0
+ONLY="main,melt,desta,apertus,azeros,phi,metrics,spm"
 
 usage() {
-    sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() {
@@ -58,6 +62,11 @@ while (($#)); do
             CHECK_ONLY=1
             shift
             ;;
+        --only)
+            [[ $# -ge 2 ]] || die "--only needs a value"
+            ONLY="$2"
+            shift 2
+            ;;
         -h|--help)
             usage
             exit 0
@@ -69,6 +78,18 @@ while (($#)); do
 done
 
 ((CHECK_ONLY && RECREATE)) && die "--check and --recreate cannot be combined"
+
+for part in ${ONLY//,/ }; do
+    case "$part" in
+        main|melt|desta|apertus|azeros|phi|metrics|spm) ;;
+        *) die "--only: unknown part '$part' (main,melt,desta,apertus,azeros,phi,metrics,spm)" ;;
+    esac
+done
+
+# True when PART was selected with --only (or no --only was given).
+want() {
+    [[ ",${ONLY}," == *",$1,"* ]]
+}
 
 [[ -f pyproject.toml && -d melteval ]] || die "run this from the melt-eval repo root"
 [[ -f "infra/sites/${SITE}.sh" ]] || die "no site file: infra/sites/${SITE}.sh"
@@ -192,6 +213,8 @@ build_main() {
     # Qwen3-Omni is checked against 4.57.6; keep it pinned after the SMURF
     # install, whose own requirements leave transformers unconstrained.
     pip_install "$MAIN_DIR" "transformers==4.57.6" -e ".[hf,metrics]" pandas openpyxl
+    # NeMo brings lhotse 1.x, which cannot read an indexed Shar by position (frozen local sets).
+    pip_install "$MAIN_DIR" "lhotse==2.0.0a3"
 }
 
 build_melt() {
@@ -225,6 +248,8 @@ build_desta() {
     # The metrics extra already pins this; repeat it because Desta's resolver
     # can pull 0.2.3, whose protobuf use breaks COMET's protobuf<5 pin.
     pip_install "$DESTA_DIR" "sentencepiece==0.2.2"
+    # Shar audio (frozen local sets) is read at eval time, in the model's own venv.
+    pip_install "$DESTA_DIR" "lhotse==2.0.0a3"
 
     # Silero-VAD is loaded by torch.hub inside the model; a batch job cannot
     # answer its trust prompt, so cache it once here. CPU-only.
@@ -243,6 +268,7 @@ build_apertus() {
     pip_install "$APERTUS_DIR" --prerelease=allow -e ".[hf,metrics]" librosa soundfile \
         "torch==2.15.0" \
         "transformers[torch,vision] @ git+https://github.com/swiss-ai/transformers.git@3797303dda74844e3d1f8977ff5518bb91f818b4"
+    pip_install "$APERTUS_DIR" "lhotse==2.0.0a3"   # reads Shar audio (frozen local sets) at eval time
 }
 
 build_azeros() {
@@ -254,6 +280,9 @@ build_azeros() {
 
     sync_checkout https://github.com/AudenAI/Auden.git "$AUDEN_REPO" "$AUDEN_COMMIT"
     pip_install "$AZEROS_DIR" -e "$AUDEN_REPO"
+    # Auden pins numpy<2, but the resolver may still pick a SciPy built for numpy>=2 (1.16+), and then
+    # `transformers.generation` dies on import (numpy has no `long`). 1.15 is the last line on numpy 1.x.
+    pip_install "$AZEROS_DIR" "scipy<1.16" "pandas<3" "pyarrow<22"   # pandas 3 and pyarrow 22 need numpy>=2 too
 
     # The provider imports Auden's examples/azeros directly; keep the site
     # variable (and therefore -M auden_dir default) in sync with the checkout.
@@ -275,7 +304,8 @@ build_phi() {
     pip_install "$PHI_DIR" -e ".[hf,metrics]" \
         "torch==2.6.0" "torchvision==0.21.0" \
         "transformers==4.48.2" "peft==0.14.0" \
-        "backoff" "scipy"
+        "backoff" "scipy" \
+        "lhotse==2.0.0a3"   # reads Shar audio (frozen local sets) at eval time
 }
 
 build_metrics() {
@@ -305,32 +335,32 @@ check_all() {
     echo
     echo "== import checks =="
 
-    "$MAIN_DIR/bin/python" - <<'PY'
+    want main && "$MAIN_DIR/bin/python" - <<'PY'
 import inspect_ai, torch, transformers
 import nemo.collections.asr as asr
 from nemo.collections.asr.models import EncDecMultiTaskModel  # noqa: F401
 print("main:", "torch", torch.__version__, "transformers", transformers.__version__, "inspect", inspect_ai.__version__)
 PY
 
-    "$MELT_DIR/bin/python" - <<'PY'
+    want melt && "$MELT_DIR/bin/python" - <<'PY'
 import torch, transformers, torchvision, mistral_common
 import melt, lhotse
 print("melt:", "torch", torch.__version__, "transformers", transformers.__version__, "lhotse", lhotse.__version__)
 print("voxtral deps:", "mistral-common", mistral_common.__version__, "torchvision", torchvision.__version__)
 PY
 
-    "$DESTA_DIR/bin/python" - <<'PY'
+    want desta && "$DESTA_DIR/bin/python" - <<'PY'
 import torch, transformers, sentencepiece
 import desta
 print("desta:", "torch", torch.__version__, "transformers", transformers.__version__)
 PY
 
-    "$APERTUS_DIR/bin/python" - <<'PY'
+    want apertus && "$APERTUS_DIR/bin/python" - <<'PY'
 import torch, transformers
 print("apertus:", "torch", torch.__version__, "transformers", transformers.__version__)
 PY
 
-    AUDEN_AZEROS_DIR="$AUDEN_AZEROS_DIR" "$AZEROS_DIR/bin/python" - <<'PY'
+    want azeros && AUDEN_AZEROS_DIR="$AUDEN_AZEROS_DIR" "$AZEROS_DIR/bin/python" - <<'PY'
 import os
 import numpy, torch
 from melteval.providers.azeros import import_model_class
@@ -338,44 +368,50 @@ cls = import_model_class(os.environ["AUDEN_AZEROS_DIR"])
 print("azeros:", "torch", torch.__version__, "numpy", numpy.__version__, cls.__name__)
 PY
 
-    "$PHI_DIR/bin/python" - <<'PY'
+    want phi && "$PHI_DIR/bin/python" - <<'PY'
 import backoff, peft, torch, torchvision, transformers
 print("phi4:", "torch", torch.__version__, "transformers", transformers.__version__, "peft", peft.__version__)
 PY
 
-    "$METRICS_DIR/bin/python" - <<'PY'
+    want metrics && "$METRICS_DIR/bin/python" - <<'PY'
 import comet, mcif, mweralign, sentencepiece
 from mcif.evaluation import score_asr, score_st, score_sqa  # noqa: F401
 print("metrics:", "comet", comet.__version__, "sentencepiece", sentencepiece.__version__)
 PY
 
-    "$METRICS_DIR/bin/python" - "$SPM_PATH" <<'PY'
+    want metrics && want spm && "$METRICS_DIR/bin/python" - "$SPM_PATH" <<'PY'
 import sys
 import sentencepiece
 sentencepiece.SentencePieceProcessor().Load(sys.argv[1])
 print("spBLEU model loads:", sys.argv[1])
 PY
+    return 0
 }
 
 if ((CHECK_ONLY)); then
-    for dir in "$MAIN_DIR" "$MELT_DIR" "$DESTA_DIR" "$APERTUS_DIR" "$AZEROS_DIR" "$PHI_DIR" "$METRICS_DIR"; do
+    for pair in main:"$MAIN_DIR" melt:"$MELT_DIR" desta:"$DESTA_DIR" apertus:"$APERTUS_DIR" \
+                azeros:"$AZEROS_DIR" phi:"$PHI_DIR" metrics:"$METRICS_DIR"; do
+        want "${pair%%:*}" || continue
+        dir="${pair#*:}"
         [[ -x "$dir/bin/python" ]] || die "missing venv: $dir (run without --check first)"
     done
-    [[ -f "$SPM_PATH" ]] || die "missing spBLEU model: $SPM_PATH (run without --check first)"
+    if want spm; then
+        [[ -f "$SPM_PATH" ]] || die "missing spBLEU model: $SPM_PATH (run without --check first)"
+    fi
     check_all
     exit 0
 fi
 
 mkdir -p "$HF_HOME"
 
-build_main
-build_melt
-build_desta
-build_apertus
-build_azeros
-build_phi
-build_metrics
-stage_spm
+want main && build_main
+want melt && build_melt
+want desta && build_desta
+want apertus && build_apertus
+want azeros && build_azeros
+want phi && build_phi
+want metrics && build_metrics
+want spm && stage_spm
 check_all
 
 cat <<EOF

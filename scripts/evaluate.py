@@ -173,6 +173,19 @@ def skipped_by(patterns: list[str], benchmark: str, dataset_id: str | None) -> b
     return any(fnmatch.fnmatch(name, pattern) for name in names for pattern in patterns)
 
 
+def overrides_instruction(model_cfg: dict, task: str) -> bool:
+    """Whether the model entry's instruction replaces a corpus's own prompt for *task*.
+
+    ``instruction_override`` is ``true`` (every task) or a list of task names, for a model that
+    needs its own control code for some tasks but reads free-text prompts for the rest (Voxtral:
+    ``transcribe|<lang>`` for ASR, MCIF's own prompts for translation and chat).
+    """
+    value = model_cfg.get("instruction_override")
+    if isinstance(value, list):
+        return task in value
+    return bool(value)
+
+
 def load_config(path: Path, out: str | None) -> dict:
     """Read a config and settle its output directory (``--out`` wins over ``output_dir``)."""
     config = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -311,7 +324,7 @@ def plan(
                 # `instruction_override` supplies the entry's instruction even
                 # where the corpus ships its own (Canary's fixed
                 # `<task>|<src>|<tgt>` spec over MCIF's free-text prompts).
-                wants_instruction = bench.get("needs_instruction") or model_cfg.get("instruction_override")
+                wants_instruction = bench.get("needs_instruction") or overrides_instruction(model_cfg, task)
                 if wants_instruction and family in ("hf", "smurf") and not ignores_instruction(model):
                     instruction = (model_cfg.get("instruction") or {}).get(task)
                     if isinstance(instruction, dict):
@@ -328,7 +341,7 @@ def plan(
                         args += ["-T", f"instruction_file={write_instruction(config['_output_dir'], instruction)}"]
                     else:
                         args += ["-T", f"instruction={json.dumps(instruction)}"]
-                    if model_cfg.get("instruction_override"):
+                    if overrides_instruction(model_cfg, task):
                         # Use this instruction even where the corpus ships its own
                         # (Canary's spec on MCIF's free-text prompts).
                         args += ["-T", "instruction_override=true"]
@@ -342,6 +355,9 @@ def plan(
                 # Per-task model arguments, e.g. Whisper's `task=translate` for ST
                 # slices only, so one entry covers both its modes.
                 args += [str(a) for a in (model_cfg.get("args_by_task") or {}).get(task, [])]
+                # Per-benchmark model arguments, e.g. a looser --fail-on-error on pooled FLEURS for a
+                # model that covers only some of its languages (the rest fail per sample).
+                args += [str(a) for a in (model_cfg.get("args_by_benchmark") or {}).get(bench["name"], [])]
                 # Optional per-task system prompts (`system:` map, `default` as fallback), e.g. DeSTA2.5's.
                 # Passed by file: inspect splits `-M k=v` on commas, so a prompt with one would arrive as a list.
                 system = model_cfg.get("system") or {}

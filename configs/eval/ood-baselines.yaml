@@ -36,3 +36,122 @@ models:
       st: [-M, task=translate]
     skip:
       - mcif-chunked-st
+
+  - name: desta2.5-audio
+    model: melt/hf/desta25
+    venv: ${DESTA_VENV_PATH}
+    # Does not fit a 24 GB GPU at any batch size (Whisper-large-v3 in fp32 + Llama-8B in bf16 are
+    # ~22.5 GB of weights): runs on bocconi (H200), not monica.
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+    # Authors' system prompts (docs/baseline-providers.md)
+    system:
+      default: "Focus on the audio clips and instruction."
+      asr: "Focus on the audio clips and instruction. Respond directly without any other words"
+      chunked_asr: "Focus on the audio clips and instruction. Respond directly without any other words"
+      audio_mcq: "Focus on the audio clips and instruction. Choose one of the options without any explanation."
+
+  # Apertus 1.5: authors' ST instruction (see speechval-test-baselines.yaml).
+  # Audio-translation data is
+  # X->English only, so en->de/it is n/a.
+  - name: apertus-1.5-8b
+    model: melt/hf/apertus
+    venv: ${APERTUS_VENV_PATH}
+    # batch 8 runs out of memory on a 24 GB A5000 for OUVIA (monica, 2026-12-20); 2 fits.
+    args: [-M, batch_size=2]
+    skip:
+      - mcif-chunked-st
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate the speech into {tgt_lang} and only output the translation:"
+
+  # Gemma 4 E4B and 12B: the model card's own ASR/ST prompts.
+  - name: gemma-4-e4b-it
+    model: melt/hf/gemma4
+    venv: ${GEMMA_VENV_PATH}
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe the following speech segment in {lang} into {lang} text.\n\nFollow these specific instructions for formatting the answer:\n* Only output the transcription, with no newlines.\n* When transcribing numbers, write the digits, i.e. write 1.7 and not one point seven, and write 3 instead of three."
+      st: "Transcribe the following speech segment in {src_lang}, then translate it into {tgt_lang}.\nWhen formatting the answer, first output the transcription in {src_lang}, then one newline, then output the string '{tgt_lang}: ', then the translation in {tgt_lang}."
+
+  # Does not fit a 24 GB GPU: runs on bocconi (H200), not monica.
+  - name: gemma-4-12b-it
+    model: melt/hf/gemma4
+    venv: ${GEMMA_VENV_PATH}
+    args: [-M, batch_size=4, -M, path=google/gemma-4-12b-it,
+           -M, revision=43c9d014b231474fa7212dbb48a762566c2b255d]
+    instruction:
+      asr: "Transcribe the following speech segment in {lang} into {lang} text.\n\nFollow these specific instructions for formatting the answer:\n* Only output the transcription, with no newlines.\n* When transcribing numbers, write the digits, i.e. write 1.7 and not one point seven, and write 3 instead of three."
+      st: "Transcribe the following speech segment in {src_lang}, then translate it into {tgt_lang}.\nWhen formatting the answer, first output the transcription in {src_lang}, then one newline, then output the string '{tgt_lang}: ', then the translation in {tgt_lang}."
+
+  # Phi-4-multimodal, en<->{de,es,fr,it,pt}: en->de/it is covered.
+  - name: phi-4-multimodal-instruct
+    model: melt/hf/phi4_multimodal
+    venv: ${PHI4_VENV_PATH}
+    languages: [en, de, es, fr, it, pt]
+    args: [-M, batch_size=8]
+    instruction:
+      asr: "Transcribe the audio clip into text."
+
+  # Cohere Transcribe: transcription only; the instruction is the bare ISO code.
+  - name: cohere-transcribe
+    model: melt/hf/cohere_transcribe
+    venv: ${COHERE_VENV_PATH}
+    languages: [ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh]
+    args: [-M, batch_size=8]
+    instruction_override: true
+    instruction:
+      asr: "{lang_code}"
+      chunked_asr: "{lang_code}"
+    skip:
+      - mcif-chunked-st
+
+  # Canary-1b-v2: NeMo AED, three-field spec. Translates to/from English, de/it included.
+  - name: canary-1b-v2
+    model: melt/hf/canary
+    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, sk, sl, sv, ru, uk]
+    args: [-M, batch_size=16]
+    instruction_override: true
+    instruction:
+      asr: "asr|{lang_code}|{lang_code}"
+      st: "st|{src_lang_code}|{tgt_lang_code}"
+      chunked_asr: "asr|{lang_code}|{lang_code}"
+      chunked_st:
+        mcif-short-fixed-de: "st|en|de"
+        mcif-short-mixed-de: "st|en|de"
+        mcif-short-fixed-it: "st|en|it"
+        mcif-short-mixed-it: "st|en|it"
+
+  # Voxtral Mini 3B: ASR through its transcription request (`transcribe|<lang>`), everything else a
+  # chat prompt. de/it are among its eight languages.
+  - name: voxtral-mini-3b
+    model: melt/hf/voxtral
+    venv: ${VOXTRAL_VENV_PATH}
+    languages: [en, es, fr, pt, hi, de, nl, it]
+    args: [-M, batch_size=8]
+    # Override only where Voxtral needs its transcription request (`transcribe|<lang>`);
+    # MCIF ST is a chat prompt, so it gets MCIF's own fixed/mixed prompts, like Phi-4 and Gemma.
+    instruction_override: [asr, chunked_asr]
+    instruction:
+      asr: "transcribe|{lang_code}"
+      st: "Translate this {src_lang} audio into {tgt_lang}."
+      chunked_asr: "transcribe|{lang_code}"
+
+  # AZeroS (AudenAI): English/Chinese only (see speechval-test-baselines.yaml), so no en->de/it ST.
+  - name: azeros
+    model: melt/hf/azeros
+    venv: ${AZEROS_VENV_PATH}
+    # batch 8 runs out of memory on a 24 GB A5000 for AMI and OUVIA (monica, 2026-12-20); 2 fits.
+    args: [-M, batch_size=2, -M, strict=false]
+    languages: [en, zh]
+    # Its frozen-set slices carry no `lang`, so `languages:` cannot filter them: the non-en/zh sets
+    # (ITALIC it, FALAR pt) are named, as in speechval-test-baselines.yaml.
+    skip:
+      - mcif-chunked-st
+      - italic-test
+      - falar-test
+    instruction:
+      asr: "Transcribe this {lang} audio. Output only the transcription."
+      st: "Translate this {src_lang} audio into {tgt_lang}."

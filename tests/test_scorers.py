@@ -160,6 +160,23 @@ class TestAsrScorer:
         result = _run(score_fn(state, Target("the cat sat")))
         assert result.value["wer_errors"] == 3
 
+    @pytest.mark.parametrize("lang, errors", [("en", 0), ("de", 2)])
+    def test_english_for_en_picks_the_normalizer_per_sample(self, lang, errors):
+        """In a pooled slice (FLEURS), only English samples get the English normalizer.
+
+        "twenty five" vs "25": the English normalizer maps both to 25; basic leaves two
+        word errors. A German sample keeps basic, so its numbers are left alone."""
+        from melteval.scorers import asr_scorer
+
+        state = _state("i am 25")
+        state.metadata = {"lang": lang}
+        result = _run(asr_scorer(normalizer="english_for_en")(state, Target("i am twenty five")))
+        assert result.value["wer_errors"] == errors
+
+    def test_english_for_en_is_not_a_standalone_normalizer(self):
+        with pytest.raises(ValueError, match="resolves it per sample"):
+            get_normalizer("english_for_en")
+
 
 class TestTranscriptPreamble:
     """A secondary WER over the quoted transcription; the headline stays the completion as is."""

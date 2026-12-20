@@ -783,6 +783,37 @@ class TestWhisper:
         with pytest.raises(ValueError, match="task must be one of"):
             WhisperAPI("melt/hf/whisper", task="detect")
 
+    def test_forced_languages_reach_generate_one_per_sample(self):
+        pytest.importorskip("torch")
+        from melteval.providers.whisper import _transcribe
+
+        model = self._Model()
+        _transcribe(model, self._Processor(), "cpu", [_QwenRequest(), _QwenRequest()], "transcribe", ["it", "en"])
+        assert model.seen["language"] == ["it", "en"]
+
+    def test_the_language_is_parsed_from_the_instruction(self):
+        pytest.importorskip("transformers")
+        from melteval.providers.whisper import parse_language
+
+        assert parse_language(" PT\n") == "pt"
+        with pytest.raises(ValueError, match="needs its language as the instruction"):
+            parse_language("Transcribe the audio.")
+
+    def test_a_language_whisper_lacks_fails_that_sample_before_batching(self):
+        pytest.importorskip("transformers")
+        from melteval.providers.whisper import WhisperLangAPI
+
+        api = WhisperLangAPI.__new__(WhisperLangAPI)
+        api.text_only = False
+        assert "needs its language" in api._reject(_QwenRequest(text="ga"))
+        assert api._reject(_QwenRequest(text="mt")) is None
+
+    def test_only_the_forced_variant_reads_the_instruction(self):
+        from melteval.providers import ignores_instruction
+
+        assert ignores_instruction("melt/hf/whisper")
+        assert not ignores_instruction("melt/hf/whisper_lang")
+
 
 class TestCohereTranscribe:
     """Cohere Transcribe's batch step, with a fake model and processor.
@@ -960,6 +991,16 @@ class TestCohereTranscribeLanguage:
 
         with pytest.raises(ValueError, match="instruction_override"):
             parse_language("Transcribe this audio.")
+
+    def test_a_language_it_lacks_fails_that_sample_before_batching(self):
+        """FLEURS pools 26 languages in one slice; a Bulgarian sample must not take its batch down."""
+        from melteval.providers.cohere_transcribe import CohereTranscribeAPI
+
+        api = object.__new__(CohereTranscribeAPI)  # bypass __init__, which loads a checkpoint
+        api.text_only = False
+        api._max_audio_seconds = lambda: None
+        assert "needs its language" in api._reject(_QwenRequest(text="bg"))
+        assert api._reject(_QwenRequest(text="de")) is None
 
 
 def test_cohere_transcribe_is_registered_as_an_hf_model():
@@ -1372,6 +1413,30 @@ class TestAzeros:
         sampled = _decoding(GenerateConfig(temperature=0.7, top_p=0.9))
         assert sampled["do_sample"] is True and sampled["temperature"] == 0.7 and sampled["top_p"] == 0.9
 
+    def test_dict_encoder_outputs_read_as_attributes(self):
+        """Auden's Zipformer returns a dict; AzerosModel reads `.encoder_out`. The hook bridges them."""
+        import torch
+
+        from melteval.providers.azeros import accept_dict_encoder_outputs
+
+        class DictEncoder(torch.nn.Module):
+            def forward(self, x, x_lens):
+                return {"encoder_out": x * 2, "encoder_out_lens": x_lens}
+
+        class Model(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.speech_encoder = DictEncoder()
+                self.paraling_encoder = None
+
+        model = Model()
+        accept_dict_encoder_outputs(model)
+        out = model.speech_encoder(torch.ones(1, 3), torch.tensor([3]))
+        assert torch.equal(out.encoder_out, torch.full((1, 3), 2.0))
+        assert torch.equal(out["encoder_out_lens"], torch.tensor([3]))
+        with pytest.raises(AttributeError):
+            out.missing
+
     def test_without_auden_the_error_says_where_to_get_it(self):
         from melteval.providers.azeros import import_model_class
 
@@ -1485,6 +1550,16 @@ class TestQwen3ASR:
         assert parse_language(" IT\n") == "it"
         with pytest.raises(ValueError, match="instruction_override"):
             parse_language("Transcribe this audio.")
+
+    def test_a_language_it_lacks_fails_that_sample_before_batching(self):
+        """FLEURS pools 26 languages in one slice; a Bulgarian sample must not take its batch down."""
+        from melteval.providers.qwen3_asr import Qwen3ASRAPI
+
+        api = object.__new__(Qwen3ASRAPI)  # bypass __init__, which loads a checkpoint
+        api.text_only = False
+        api._max_audio_seconds = lambda: None
+        assert "needs its language" in api._reject(_QwenRequest(text="bg"))
+        assert api._reject(_QwenRequest(text="ro")) is None
 
     def test_registered_as_an_hf_model(self):
         from melteval.providers import family_of

@@ -68,6 +68,13 @@ benchmarks:
 - `args_by_task` (optional, a model entry): extra `inspect eval` arguments for
   slices of one task, on top of `args`. Whisper uses it to run one entry in both
   modes (`args: [-M, batch_size=8]`, `args_by_task: {st: [-M, task=translate]}`).
+- `args_by_benchmark` (optional, a model entry): the same, keyed by benchmark name. Qwen3-ASR
+  and Cohere use it for a looser `--fail-on-error` on pooled FLEURS ASR, where the samples in
+  languages they lack fail one by one; every other slice keeps the default 5 %.
+- `instruction_override` (optional, a model entry): `true`, or a list of tasks. The entry's
+  instruction replaces the prompt a corpus ships (MCIF, AIR-Bench) for those tasks: a model
+  whose input is a control code (Canary, Cohere, Qwen3-ASR, Whisper-lang) needs it everywhere,
+  Voxtral only for `[asr, chunked_asr]`. A listed task with no instruction is skipped.
 - `system` (optional, a model entry): a system prompt per task, with `default`
   for any task not listed. Passed to the slice's job as `-M system_prompt=...`.
 - `model_config_override` (optional, a model entry, `smurf` models): a YAML

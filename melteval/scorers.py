@@ -63,7 +63,7 @@ from inspect_ai.solver import TaskState
 # Text normalization
 # =============================================================================
 
-_NORMALIZER_NAMES = ("basic", "english", "none")
+_NORMALIZER_NAMES = ("basic", "english", "english_for_en", "none")
 
 
 def get_normalizer(name: str):
@@ -72,11 +72,15 @@ def get_normalizer(name: str):
     Args:
         name: ``"basic"`` (Whisper-style, language-agnostic),
             ``"english"`` (adds English number/spelling normalization), or
-            ``"none"`` (score raw strings).
+            ``"none"`` (score raw strings). ``"english_for_en"`` is not a single
+            normalizer but a per-sample choice, resolved by :func:`asr_scorer`
+            (see :func:`normalizer_for_lang`); here it is refused.
 
     Raises:
         ValueError: If *name* is not one of the above.
     """
+    if name == "english_for_en":
+        raise ValueError("english_for_en depends on each sample's language: asr_scorer resolves it per sample.")
     if name == "none":
         return lambda text: text
     # melteval's own copy, identical to melt.evaluation's (see
@@ -91,6 +95,19 @@ def get_normalizer(name: str):
 
         return EnglishTextNormalizer()
     raise ValueError(f"Unknown normalizer {name!r}. Expected one of: {_NORMALIZER_NAMES}")
+
+
+def normalizer_for_lang(name: str, lang: str | None) -> str:
+    """Resolve ``english_for_en`` for one sample: ``english`` if its ``lang`` is ``en``, ``basic`` otherwise.
+
+    For a slice that pools languages (FLEURS ASR is one slice of 26), where one
+    `-T normalizer` cannot serve them all: English references spell numbers out,
+    so only the English normalizer scores them fairly, and it would mangle the rest.
+    Any other *name* is returned unchanged.
+    """
+    if name != "english_for_en":
+        return name
+    return "english" if (lang or "").lower() == "en" else "basic"
 
 
 # =============================================================================
@@ -213,7 +230,9 @@ def asr_scorer(normalizer: str = "basic") -> Scorer:
 
     Args:
         normalizer: Which text normalizer to apply to both reference and
-            hypothesis before computing edit distance.
+            hypothesis before computing edit distance. ``english_for_en``
+            picks per sample, from its ``lang``: ``english`` for English,
+            ``basic`` for everything else.
 
     The completion is scored as it stands -- that is ``corpus_wer_raw``. The same
     counts after :func:`strip_transcript_preamble` are reported beside it as
@@ -227,11 +246,15 @@ def asr_scorer(normalizer: str = "basic") -> Scorer:
         ``wer_errors_extracted``/``cer_errors_extracted`` and ``preamble``
         (0 or 1).
     """
-    normalize = get_normalizer(normalizer)
+    if normalizer not in _NORMALIZER_NAMES:
+        raise ValueError(f"Unknown normalizer {normalizer!r}. Expected one of: {_NORMALIZER_NAMES}")
+    normalizers = {name: get_normalizer(name) for name in {normalizer_for_lang(normalizer, "en"),
+                                                           normalizer_for_lang(normalizer, None)}}
 
     async def score(state: TaskState, target: Target) -> Score:
         import jiwer
 
+        normalize = normalizers[normalizer_for_lang(normalizer, (state.metadata or {}).get("lang"))]
         reference = normalize(target.text)
         hypothesis = normalize(state.output.completion)
         extracted, had_preamble = strip_transcript_preamble(state.output.completion)

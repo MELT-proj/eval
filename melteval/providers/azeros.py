@@ -45,6 +45,38 @@ AUDEN_DIR_ENV = "AUDEN_AZEROS_DIR"
 MAX_AUDIO_SECONDS = 50.0
 
 
+class _AttrDict(dict):
+    """A ``dict`` whose keys also read as attributes (``out.encoder_out`` == ``out["encoder_out"]``)."""
+
+    def __getattr__(self, name: str):
+        try:
+            return self[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
+def _attr_outputs(module, inputs, output):
+    """Forward hook: hand a plain-``dict`` output back as an :class:`_AttrDict`; anything else unchanged."""
+    if isinstance(output, dict) and not isinstance(output, _AttrDict) and not hasattr(output, "encoder_out"):
+        return _AttrDict(output)
+    return output
+
+
+def accept_dict_encoder_outputs(model) -> None:
+    """Let ``AzerosModel`` read its Zipformer encoders' outputs as attributes.
+
+    At the pinned Auden commit the two halves disagree: ``auden.models.zipformer`` returns a plain
+    ``dict`` (``return_dict=True`` by default), while ``examples/azeros/model.py`` reads
+    ``encoder_output.encoder_out``, so every generation fails with ``'dict' object has no attribute
+    'encoder_out'``. Fixed from outside with a forward hook on each encoder rather than by editing the
+    checkout; a no-op for encoders that already return an attribute-style output (or are absent).
+    """
+    for name in ("speech_encoder", "paraling_encoder"):
+        encoder = getattr(model, name, None)
+        if encoder is not None and hasattr(encoder, "register_forward_hook"):
+            encoder.register_forward_hook(_attr_outputs)
+
+
 class AzerosAPI(BatchedSpeechAPI):
     """``AudenAI/azeros`` through the ``AzerosModel`` class of the Auden repository."""
 
@@ -98,6 +130,7 @@ class AzerosAPI(BatchedSpeechAPI):
 
             source = snapshot_download(source, revision=revision)
         self.model = azeros_model.from_pretrained(source, **model_args)
+        accept_dict_encoder_outputs(self.model)
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.model.to(self.device)
         self.model.eval()

@@ -1,0 +1,42 @@
+# Whisper large-v3 on the speechval TEST suite with the language forced per sample
+#
+# The suite's frozen sets live on bocconi:
+#   python scripts/evaluate.py plan  configs/eval/speechval-test-whisper-lang.yaml --site bocconi
+#   python scripts/evaluate.py run   configs/eval/speechval-test-whisper-lang.yaml --site bocconi --wait
+#   python scripts/evaluate.py score configs/eval/speechval-test-whisper-lang.yaml --site bocconi --wait
+#
+# Normalizers come from the suite's slices, as for every other model (English ASR slices use `english`).
+name: speechval-test-whisper-lang
+output_dir: ${EVAL_ROOT}/speechval-test-whisper-lang
+benchmarks: configs/eval/suites/speechval-test.yaml
+
+models:
+  # The instruction is the ISO code, passed to generate(language=...). instruction_override replaces
+  # MCIF's own free-text prompt with it. Whisper has no Irish: fleurs-ga_en is skipped, and in the pooled
+  # FLEURS ASR slice the ga samples fail one by one (logged) instead of being transcribed as another language.
+  - name: whisper-large-v3-lang
+    model: melt/hf/whisper_lang
+    args: [-M, batch_size=8]
+    args_by_task:
+      st: [-M, task=translate]
+    # Pooled FLEURS ASR includes Irish, which Whisper lacks: those samples (~4 %) fail one by one,
+    # too close to the default 5 % threshold.
+    args_by_benchmark:
+      fleurs24-asr-test: [--fail-on-error, "0.1"]
+    instruction_override: true
+    instruction:
+      asr: "{lang_code}"
+      chunked_asr: "{lang_code}"
+      st: "{src_lang_code}"
+    skip:
+      # not transcription, or not into English
+      - air-bench-chat-speech
+      - mcif-chunked-st
+      - mcif-sfp
+      - voicebench-programmatic
+      - fleurs24-st-enx-test
+      - covost2-enx-test
+      - "europarl-st-??_[!e]*"
+      - "europarl-st-??_es"
+      # no Irish in Whisper
+      - fleurs-ga_en
