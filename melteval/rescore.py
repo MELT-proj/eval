@@ -276,6 +276,34 @@ _MODEL_STATE: tuple | None = None
 _METRICX_LOCK = threading.RLock()
 
 
+#: GPU memory left free per device for activations (1536-token inputs) when the weights are sharded.
+_METRICX_GPU_HEADROOM = 3 << 30
+#: The bf16 checkpoint's weights, in bytes (13B parameters).
+_METRICX_WEIGHT_BYTES = 26 << 30
+
+
+def _metricx_placement(torch) -> dict | None:
+    """``from_pretrained`` arguments that shard the model, or ``None`` if it fits on one GPU as it is.
+
+    The XXL checkpoint needs ~26 GB, more than a 24 GB card: with accelerate installed, its layers are
+    spread over the visible GPUs and, past those, offloaded to CPU memory. Same weights and arithmetic,
+    so the same scores; only slower when offloading.
+    """
+    free = [torch.cuda.mem_get_info(i)[0] for i in range(torch.cuda.device_count())]
+    if free[0] >= _METRICX_WEIGHT_BYTES + _METRICX_GPU_HEADROOM:
+        return None
+    try:
+        import accelerate  # type: ignore  # noqa: F401
+    except ImportError:
+        logger.warning("MetricX does not fit on one GPU (%.1f GB free) and accelerate is not installed.",
+                       free[0] / 2**30)  # fmt: skip
+        return None
+    max_memory = {i: max(0, f - _METRICX_GPU_HEADROOM) for i, f in enumerate(free)}
+    max_memory["cpu"] = 2 * _METRICX_WEIGHT_BYTES
+    logger.info("MetricX sharded over GPUs/CPU with max_memory=%s", max_memory)
+    return {"device_map": "auto", "max_memory": max_memory}
+
+
 def _load_metricx_model() -> tuple:
     """Return ``(tokenizer, model, device, pad)``, loading the checkpoint on first use."""
     global _MODEL_STATE
@@ -287,10 +315,16 @@ def _load_metricx_model() -> tuple:
         tokenizer = transformers.AutoTokenizer.from_pretrained(
             METRICX_TOKENIZER, revision=METRICX_TOKENIZER_REVISION
         )
+        placement = _metricx_placement(torch) if device == "cuda" else None
         model = transformers.MT5ForConditionalGeneration.from_pretrained(
-            METRICX_MODEL, revision=METRICX_REVISION, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True
-        )
-        model.to(device).eval()
+            METRICX_MODEL, revision=METRICX_REVISION, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True,
+            **(placement or {}),
+        )  # fmt: skip
+        if placement is None:
+            model.to(device)
+        else:
+            device = str(next(model.parameters()).device)  # inputs go to the first shard
+        model.eval()
         _MODEL_STATE = (tokenizer, model, device, model.config.pad_token_id)
     return _MODEL_STATE
 

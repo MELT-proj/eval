@@ -43,12 +43,18 @@ benchmarks:
       - {task: chunked_asr, dataset_id: mcif-short-fixed-en}
       - {task: chunked_asr, dataset_id: mcif-short-mixed-en}
 
-  # MCIF short en->de / en->it, MCIF's official COMET after re-segmentation.
+  # MCIF short en->de / en->it, MCIF's official COMET after re-segmentation, and MetricX-24 on the same
+  # re-segmented sentences
   - name: mcif-chunked-st
     spec: configs/hf/mcif.yaml
     post_venv: ${METRICS_VENV_PATH}
     slices:
-      - {task: chunked_st, dataset_id: mcif-short-fixed-de, post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}
-      - {task: chunked_st, dataset_id: mcif-short-fixed-it, post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}
-      - {task: chunked_st, dataset_id: mcif-short-mixed-de, post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}
-      - {task: chunked_st, dataset_id: mcif-short-mixed-it, post_scorers: [melteval/mcif_scoring.py@mcif_official_trans_scorer]}
+      - task: chunked_st
+        dataset_id: mcif-short-fixed-de
+        post_scorers: &mcif_st_post_scorers
+          - melteval/mcif_scoring.py@mcif_official_trans_scorer
+          - melteval/mcif_scoring.py@mcif_trans_metricx_scorer
+          - melteval/mcif_scoring.py@mcif_trans_metricx_normalized_scorer
+      - {task: chunked_st, dataset_id: mcif-short-fixed-it, post_scorers: *mcif_st_post_scorers}
+      - {task: chunked_st, dataset_id: mcif-short-mixed-de, post_scorers: *mcif_st_post_scorers}
+      - {task: chunked_st, dataset_id: mcif-short-mixed-it, post_scorers: *mcif_st_post_scorers}

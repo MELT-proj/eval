@@ -51,6 +51,18 @@ run on aarch64. ``mweralign`` publishes x86_64 wheels only, so elsewhere
 no other requirement. Translation also downloads a COMET checkpoint on first
 use. BERTScore downloads a baseline-rescaling file per language on first use.
 Neither happens for ASR, which needs only ``jiwer``.
+
+**MetricX is not the paper's metric.** ``mcif_trans_metricx_scorer`` scores
+MCIF translation with MetricX-24 (hybrid XXL, reference-based; 0-25, lower is
+better), on the same alignment the official COMET uses:
+
+1. Each talk's hypotheses are joined and re-aligned with ``mweralign`` onto the
+   official reference sentences, as ``score_st`` does.
+2. Each (source, hypothesis, reference) triple goes through MetricX
+   (``melteval/rescore.py``'s model); the result is the mean.
+
+``mcif_trans_metricx_normalized_scorer`` does the same after lowercasing and
+stripping punctuation from hypothesis and reference.
 """
 
 from __future__ import annotations
@@ -183,6 +195,74 @@ def official_trans_comet() -> Metric:
     return calculate
 
 
+def _resegmented_trans(hypo_dict: dict[str, str], ref_dict, lang: str) -> list[dict[str, str]]:
+    """The ``{src, mt, ref}`` triples ``mcif.evaluation.score_st`` hands COMET, built the same way.
+
+    A short-track reference is a whole talk, one sentence per line, while the hypotheses are one per
+    audio segment; ``mweralign`` re-segments a talk's joined hypotheses onto the reference sentences.
+    ``score_st`` keeps these triples to itself, so this mirrors its loop (mcif-bench 2.0) to score them
+    with another metric. Raises KeyError on a missing group member, as ``score_st`` does.
+    """
+    from mcif.evaluation import CHAR_LEVEL_LANGS, MwerSegmenter  # type: ignore
+
+    segmenter = MwerSegmenter(character_level=(lang in CHAR_LEVEL_LANGS))
+    triples = []
+    for iid, ref_sample in ref_dict["TRANS"].items():
+        ref_lines = ref_sample.reference.split("\n")
+        src_lines = ref_sample.metadata["transcript"].split("\n")
+        hypos = segmenter("\n".join(hypo_dict[i] for i in ref_sample.sample_ids), ref_lines)
+        if not len(ref_lines) == len(src_lines) == len(hypos):
+            raise ValueError(
+                f"TRANS reference {iid}: {len(ref_lines)} target, {len(src_lines)} source and "
+                f"{len(hypos)} re-segmented lines."
+            )
+        triples += [
+            {"src": s.strip(), "mt": h.strip(), "ref": r.strip()} for h, r, s in zip(hypos, ref_lines, src_lines)
+        ]
+    return triples
+
+
+@metric
+def trans_metricx(normalized: bool = False) -> Metric:
+    """MetricX-24 (hybrid XXL, reference-based; 0-25, lower is better) on the official re-segmentation.
+
+    Not an MCIF metric -- the paper reports COMET -- but the same sentence-level (src, mt, ref) triples
+    :func:`official_trans_comet` scores, so MCIF can be read on the scale the other ST sets use. The
+    model and its input format are :mod:`melteval.rescore`'s.
+
+    Args:
+        normalized: Run hypothesis and reference through the normalizer ASR uses for their language
+            (``english_for_en``: ``basic`` for de/it -- lowercase, no punctuation) after re-segmenting,
+            so the alignment is the raw score's. The source is left as it is.
+    """
+
+    def calculate(scores: list[SampleScore]) -> Value:
+        if not scores:
+            return 0.0
+        repo, revision, track, lang = _mcif_source(scores)
+        ref_dict = _read_official_reference(repo, revision, track, lang)
+        if "TRANS" not in ref_dict:
+            raise ValueError(f"No TRANS reference for track={track!r} lang={lang!r}.")
+        try:
+            triples = _resegmented_trans(_hypo_dict(scores), ref_dict, lang)
+        except KeyError as exc:
+            raise _missing_completion_error(exc, "TRANS") from exc
+        from melteval.rescore import metricx_input, metricx_predict
+        from melteval.scorers import get_normalizer, normalizer_for_lang
+
+        normalizer = get_normalizer(normalizer_for_lang("english_for_en", lang))
+
+        def norm(text: str) -> str:
+            # The normalizer turns punctuation into spaces: harmless for WER, which splits on them, but
+            # MetricX reads the string itself.
+            return " ".join(normalizer(text).split()) if normalized else text
+
+        values = metricx_predict([metricx_input(t["src"], norm(t["mt"]), norm(t["ref"])) for t in triples])
+        return sum(values) / len(values) if values else 0.0
+
+    return calculate
+
+
 @metric
 def official_bertscore(macro_task: str) -> Metric:
     """BERTScore via ``mcif.evaluation``, for ``macro_task`` ``"QA"`` or
@@ -232,6 +312,24 @@ def mcif_official_asr_scorer() -> Scorer:
 @scorer(metrics=[official_trans_comet()])
 def mcif_official_trans_scorer() -> Scorer:
     """Reproduces the MCIF paper's translation metric. See this module's docstring."""
+    return _stash_hypothesis
+
+
+@scorer(metrics=[trans_metricx()])
+def mcif_trans_metricx_scorer() -> Scorer:
+    """MetricX-24 on MCIF translation, after the official re-segmentation. See :func:`trans_metricx`."""
+    return _stash_hypothesis
+
+
+@metric
+def trans_metricx_normalized() -> Metric:
+    """:func:`trans_metricx` on ASR-normalized hypothesis and reference."""
+    return trans_metricx(normalized=True)
+
+
+@scorer(metrics=[trans_metricx_normalized()])
+def mcif_trans_metricx_normalized_scorer() -> Scorer:
+    """MetricX-24 on MCIF translation, re-segmented, with ASR's normalization. See :func:`trans_metricx`."""
     return _stash_hypothesis
 
 

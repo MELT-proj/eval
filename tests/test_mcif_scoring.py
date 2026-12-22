@@ -23,6 +23,8 @@ from melteval.mcif_scoring import (
     official_asr_wer,
     official_bertscore,
     official_trans_comet,
+    trans_metricx,
+    trans_metricx_normalized,
 )
 
 
@@ -163,6 +165,62 @@ class TestOfficialTransComet:
         fake_mcif_evaluation.read_reference = lambda fh, track, lang, modality=None: {"ASR": {}}
         with pytest.raises(ValueError, match="No TRANS reference"):
             official_trans_comet()([_score("hello", lang="en")])
+
+
+class TestTransMetricx:
+    """MetricX on the re-segmented sentences: the triples ``score_st`` would hand COMET."""
+
+    @pytest.fixture
+    def talk(self, fake_mcif_evaluation, patched_download, monkeypatch):
+        ref = types.SimpleNamespace(
+            reference="Ich gehe.\nDu bleibst.", metadata={"transcript": "I go.\nYou stay."}, sample_ids=["1", "2"]
+        )
+        fake_mcif_evaluation.read_reference = lambda fh, track, lang, modality=None: {"TRANS": {"t0": ref}}
+        fake_mcif_evaluation.CHAR_LEVEL_LANGS = {"zh", "ja"}
+        segmented = []
+
+        class FakeSegmenter:
+            def __init__(self, character_level):
+                assert character_level is False
+
+            def __call__(self, joined, ref_lines):
+                segmented.append(joined)
+                return ["Ich gehe. ", " Du bleibst"]  # whatever split mweralign finds, one per reference line
+
+        fake_mcif_evaluation.MwerSegmenter = FakeSegmenter
+        seen = []
+
+        def fake_predict(inputs):
+            seen.extend(inputs)
+            return [1.0, 3.0]
+
+        monkeypatch.setattr("melteval.rescore.metricx_predict", fake_predict)
+        return segmented, seen
+
+    def test_scores_the_resegmented_sentences_and_averages(self, talk):
+        segmented, seen = talk
+        scores = [_score("Ich gehe.", cut_id="1", lang="de"), _score("Du bleibst", cut_id="2", lang="de")]
+
+        assert trans_metricx()(scores) == pytest.approx(2.0)
+        assert segmented == ["Ich gehe.\nDu bleibst"]  # the talk's segments, joined in reference order
+        assert seen == [
+            "source: I go. candidate: Ich gehe. reference: Ich gehe.",
+            "source: You stay. candidate: Du bleibst reference: Du bleibst.",
+        ]
+
+    def test_normalized_applies_the_asr_normalizer_to_hypothesis_and_reference_only(self, talk):
+        _, seen = talk
+        scores = [_score("Ich gehe.", cut_id="1", lang="de"), _score("Du bleibst", cut_id="2", lang="de")]
+
+        assert trans_metricx_normalized()(scores) == pytest.approx(2.0)
+        assert seen == [
+            "source: I go. candidate: ich gehe reference: ich gehe",
+            "source: You stay. candidate: du bleibst reference: du bleibst",
+        ]
+
+    def test_a_missing_group_member_is_reported(self, talk):
+        with pytest.raises(ValueError, match="Missing completion for sample id"):
+            trans_metricx()([_score("Ich gehe.", cut_id="1", lang="de")])
 
 
 class TestOfficialBertscore:
