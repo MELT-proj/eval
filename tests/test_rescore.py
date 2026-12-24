@@ -430,3 +430,24 @@ def test_metricx_scorer_is_registered_by_the_package_import():
         "assert registry_lookup('scorer', 'metricx_scorer') is not None, 'metricx_scorer not registered'\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_rescore_file_loads_the_way_inspect_score_loads_it():
+    """``inspect score --scorer melteval/rescore.py@metricx_scorer`` executes the file through ``load_module``.
+
+    That loader does not put the module in ``sys.modules``, which some constructs (a dataclass with postponed
+    annotations) depend on. A fresh interpreter keeps the second registration of the scorers out of this one.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    import melteval.rescore
+
+    code = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from inspect_ai._util.module import load_module\n"
+        "assert load_module(Path(sys.argv[1])).metricx_scorer\n"
+    )
+    subprocess.run([sys.executable, "-c", code, str(Path(melteval.rescore.__file__))], check=True)
