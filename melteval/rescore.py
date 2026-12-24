@@ -31,8 +31,6 @@ the extra ``sample_id`` key is carried through only for joining scores back to
 samples afterwards, not read by COMET itself.
 """
 
-from __future__ import annotations
-
 import json
 import logging
 import os
